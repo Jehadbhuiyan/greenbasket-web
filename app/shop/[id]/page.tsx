@@ -70,11 +70,16 @@ export default function ProductDetailsPage() {
     // Fetch Related Products
     // =========================================
 
+    // =========================================
+    // Fetch Related Products
+    // =========================================
+
     const fetchRelatedProducts = async (currentProduct: Product) => {
         try {
             const response = await getProducts({
                 page: 1,
                 limit: 100,
+                category: currentProduct.categoryId,
             });
 
             const related = (response.data.products || [])
@@ -92,7 +97,6 @@ export default function ProductDetailsPage() {
             setRelatedProducts([]);
         }
     };
-
     // =========================================
     // Fetch Product Details
     // =========================================
@@ -680,8 +684,8 @@ export default function ProductDetailsPage() {
 
                             <span
                                 className={`text-sm font-semibold ${outOfStock
-                                        ? "text-red-600 dark:text-red-400"
-                                        : "text-green-700 dark:text-green-400"
+                                    ? "text-red-600 dark:text-red-400"
+                                    : "text-green-700 dark:text-green-400"
                                     }`}
                             >
                                 {outOfStock
