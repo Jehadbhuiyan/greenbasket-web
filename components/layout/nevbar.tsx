@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -30,9 +31,11 @@ import {
     Sun,
     Moon,
     Settings,
+    ImagePlus,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import OfferPopup from "@/components/offer/offer-popup";
 
 import {
     getCurrentSession,
@@ -69,52 +72,74 @@ const managerLinks = [
 ];
 
 const adminLinks = [
-    {
-        name: "Overview",
-        href: "/admin/dashboard",
-        icon: LayoutDashboard,
-    },
-    {
-        name: "User Management",
-        href: "/admin/users",
-        icon: Users,
-    },
-    {
-        name: "Store Management",
-        href: "/admin/stores",
-        icon: Store,
-    },
-    {
-        name: "Order Management",
-        href: "/admin/orders",
-        icon: ClipboardList,
-    },
-    {
-        name: "Sales & Analytics",
-        href: "/admin/analytics",
-        icon: ChartNoAxesCombined,
-    },
-    {
-        name: "Commission & Revenue",
-        href: "/admin/commission",
-        icon: Wallet,
-    },
-    {
-        name: "Coupon Management",
-        href: "/admin/coupons",
-        icon: TicketPercent,
-    },
-    {
-        name: "Category Management",
-        href: "/admin/categories",
-        icon: Tags,
-    },
-    {
-        name: "Website Settings",
-        href: "/admin/settings",
-        icon: Settings,
-    },
+    { name: "Overview", href: "/admin/dashboard", icon: LayoutDashboard },
+    { name: "User Management", href: "/admin/users", icon: Users },
+    { name: "Store Management", href: "/admin/stores", icon: Store },
+    { name: "Order Management", href: "/admin/orders", icon: ClipboardList },
+    { name: "Sales & Analytics", href: "/admin/analytics", icon: ChartNoAxesCombined },
+    { name: "Commission & Revenue", href: "/admin/commission", icon: Wallet },
+    { name: "Coupon Management", href: "/admin/coupons", icon: TicketPercent },
+    { name: "Offer Management", href: "/admin/offers", icon: ImagePlus },
+    { name: "Category Management", href: "/admin/categories", icon: Tags },
+    { name: "Website Settings", href: "/admin/settings", icon: Settings },
 ];
+
+const dropdownVariants = {
+    hidden: {
+        opacity: 0,
+        y: -8,
+        scale: 0.96,
+    },
+    visible: {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        transition: {
+            duration: 0.2,
+            ease: "easeOut" as const,
+        },
+    },
+    exit: {
+        opacity: 0,
+        y: -8,
+        scale: 0.96,
+        transition: {
+            duration: 0.15,
+        },
+    },
+};
+
+const sidebarVariants = {
+    hidden: {
+        x: "100%",
+    },
+    visible: {
+        x: 0,
+        transition: {
+            type: "spring" as const,
+            stiffness: 300,
+            damping: 30,
+        },
+    },
+    exit: {
+        x: "100%",
+        transition: {
+            duration: 0.25,
+            ease: "easeInOut" as const,
+        },
+    },
+};
+
+const itemVariants = {
+    hidden: {
+        opacity: 0,
+        x: 15,
+    },
+    visible: {
+        opacity: 1,
+        x: 0,
+    },
+};
 
 export default function Navbar() {
     const router = useRouter();
@@ -122,9 +147,7 @@ export default function Navbar() {
 
     const { resolvedTheme, setTheme } = useTheme();
 
-    // Theme State
     const [mounted, setMounted] = useState(false);
-
     const isDark = mounted && resolvedTheme === "dark";
 
     const [session, setSession] = useState<CurrentSession | null>(null);
@@ -167,27 +190,24 @@ export default function Navbar() {
         if (role === "ADMIN") return adminLinks;
         if (role === "STORE_MANAGER") return managerLinks;
         if (role === "CUSTOMER") return customerLinks;
-
         return [];
     }, [role]);
 
-    // Theme Hydration
     useEffect(() => {
         setMounted(true);
     }, []);
 
-    // Toggle Theme
     const toggleTheme = () => {
         if (!mounted) return;
-
         setTheme(isDark ? "light" : "dark");
     };
 
-    // Theme Toggle Button
     const themeToggleButton = (
-        <button
+        <motion.button
             type="button"
             onClick={toggleTheme}
+            whileHover={{ scale: 1.08, rotate: 8 }}
+            whileTap={{ scale: 0.9 }}
             aria-label={
                 !mounted
                     ? "Toggle theme"
@@ -195,23 +215,27 @@ export default function Navbar() {
                         ? "Switch to light mode"
                         : "Switch to dark mode"
             }
-            title={
-                !mounted
-                    ? "Toggle theme"
-                    : isDark
-                        ? "Switch to light mode"
-                        : "Switch to dark mode"
-            }
-            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground transition-all hover:bg-accent hover:text-accent-foreground"
+            title="Toggle theme"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors hover:bg-accent"
         >
-            {!mounted ? (
-                <Moon size={20} />
-            ) : isDark ? (
-                <Sun size={20} />
-            ) : (
-                <Moon size={20} />
-            )}
-        </button>
+            <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                    key={!mounted ? "loading" : isDark ? "sun" : "moon"}
+                    initial={{ opacity: 0, rotate: -90, scale: 0.5 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: 90, scale: 0.5 }}
+                    transition={{ duration: 0.2 }}
+                >
+                    {!mounted ? (
+                        <Moon size={20} />
+                    ) : isDark ? (
+                        <Sun size={20} />
+                    ) : (
+                        <Moon size={20} />
+                    )}
+                </motion.span>
+            </AnimatePresence>
+        </motion.button>
     );
 
     // Load Global Website Settings
@@ -247,15 +271,6 @@ export default function Navbar() {
         const checkSession = async () => {
             try {
                 const currentSession = await getCurrentSession();
-
-                console.log("========== GREENBASKET SESSION DEBUG ==========");
-                console.log("CURRENT SESSION:", currentSession);
-                console.log("CURRENT USER:", currentSession?.user);
-                console.log("USER NAME:", currentSession?.user?.name);
-                console.log("USER EMAIL:", currentSession?.user?.email);
-                console.log("USER IMAGE:", currentSession?.user?.image);
-                console.log("USER ROLE:", currentSession?.user?.role);
-                console.log("================================================");
 
                 if (isMounted) {
                     setSession(currentSession);
@@ -410,14 +425,18 @@ export default function Navbar() {
 
     // Cart Badge
     const cartBadge = (isMobile = false) => (
-        <span
+        <motion.span
+            key={cartCount}
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 500, damping: 20 }}
             className={`absolute flex items-center justify-center rounded-full bg-[#16834a] font-bold text-white ${isMobile
-                ? "-right-0.5 -top-0.5 size-[17px] text-[9px]"
-                : "-right-1 -top-1 size-[19px] text-[10px]"
+                    ? "-right-0.5 -top-0.5 size-[17px] text-[9px]"
+                    : "-right-1 -top-1 size-[19px] text-[10px]"
                 }`}
         >
             {cartCount > 99 ? "99+" : cartCount}
-        </span>
+        </motion.span>
     );
 
     // Profile Dropdown
@@ -433,441 +452,536 @@ export default function Navbar() {
                 </p>
             </div>
 
-            <button
+            <motion.button
                 type="button"
                 disabled={isLoggingOut}
+                whileHover={{ x: 4 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={handleLogout}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-500/10 disabled:opacity-50"
             >
                 <LogOut size={17} />
                 {isLoggingOut ? "Logging out..." : "Logout"}
-            </button>
+            </motion.button>
         </>
     );
 
     return (
-        <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 text-foreground backdrop-blur-xl">
-            <div className="mx-auto flex h-[68px] max-w-[1440px] items-center px-4 sm:h-[72px] sm:px-6 lg:px-10">
+        <>
+            <motion.header
+                initial={{ opacity: 0, y: -18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+                className="sticky top-0 z-50 w-full border-b border-border bg-background/95 text-foreground backdrop-blur-xl"
+            >
+                <div className="mx-auto flex h-[68px] max-w-[1440px] items-center px-4 sm:h-[72px] sm:px-6 lg:px-10">
 
-                {/* Dynamic Website Logo */}
-                <Link
-                    href={logoHref}
-                    className="group flex shrink-0 items-center gap-2.5"
-                >
-                    {websiteLogo ? (
-                        <img
-                            src={websiteLogo}
-                            alt={websiteName}
-                            className="size-10 shrink-0 rounded-xl object-contain"
-                        />
-                    ) : (
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#16834a] text-white shadow-lg shadow-green-900/15 transition-transform duration-300 group-hover:rotate-6">
-                            <ShoppingBasket size={24} strokeWidth={2.2} />
-                        </div>
-                    )}
-
-                    <div className="flex min-w-0 flex-col leading-none">
-                        <span className="max-w-[180px] truncate text-[20px] font-extrabold tracking-[-0.8px] sm:text-[22px]">
-                            {websiteName
-                                .trim()
-                                .replace(/([a-z])([A-Z])/g, "$1 $2")
-                                .split(/\s+/)
-                                .filter(Boolean)
-                                .map((word, index) => (
-                                    <span
-                                        key={`${word}-${index}`}
-                                        className={
-                                            index === 0
-                                                ? "text-foreground"
-                                                : "bg-gradient-to-r from-[#16a34a] via-[#22a65a] to-[#0d9488] bg-clip-text text-transparent"
-                                        }
-                                    >
-                                        {index > 0 && " "}
-                                        {word}
-                                    </span>
-                                ))}
-                        </span>
-
-                        <span className="mt-1 max-w-[200px] truncate text-[9px] font-medium tracking-[1.8px] text-muted-foreground sm:text-[10px]">
-                            {websiteTagline}
-                        </span>
-                    </div>
-                </Link>
-
-                {/* Desktop Navigation */}
-                {(!session || isCustomer) && (
-                    <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 lg:flex">
+                    {/* Dynamic Website Logo */}
+                    <motion.div
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.5 }}
+                    >
                         <Link
-                            href="/shop"
-                            className={`text-sm font-semibold transition-colors ${pathname.startsWith("/shop")
-                                ? "text-[#16834a]"
-                                : "text-muted-foreground hover:text-[#16834a]"
-                                }`}
+                            href={logoHref}
+                            className="group flex shrink-0 items-center gap-2.5"
                         >
-                            Shop
-                        </Link>
+                            {websiteLogo ? (
+                                <motion.img
+                                    whileHover={{ rotate: 5, scale: 1.08 }}
+                                    src={websiteLogo}
+                                    alt={websiteName}
+                                    className="size-10 shrink-0 rounded-xl object-contain"
+                                />
+                            ) : (
+                                <motion.div
+                                    whileHover={{ rotate: 10, scale: 1.08 }}
+                                    className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#16834a] text-white shadow-lg shadow-green-900/15"
+                                >
+                                    <ShoppingBasket size={24} strokeWidth={2.2} />
+                                </motion.div>
+                            )}
 
-                        {isCustomer && (
-                            <Link
-                                href="/dashboard"
-                                className={`text-sm font-semibold transition-colors ${pathname.startsWith("/dashboard")
-                                    ? "text-[#16834a]"
-                                    : "text-muted-foreground hover:text-[#16834a]"
-                                    }`}
-                            >
-                                Dashboard
-                            </Link>
-                        )}
-                    </nav>
-                )}
-
-                {/* Desktop Actions */}
-                <div className="ml-auto hidden items-center gap-3 lg:flex">
-
-                    {/* Cart - Visible Before Login Too */}
-                    {!isLoading && (!session || isCustomer) && (
-                        <Link
-                            href={session ? "/dashboard/cart" : "/login"}
-                            className="relative flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground transition-all hover:border-[#16834a] hover:bg-accent"
-                            aria-label={`Shopping cart, ${cartCount} items`}
-                        >
-                            <ShoppingCart size={20} />
-                            {isCustomer && cartCount > 0 && cartBadge()}
-                        </Link>
-                    )}
-
-                    {/* Desktop Theme Toggle */}
-                    {themeToggleButton}
-
-                    {!isLoading && session && (
-                        <div ref={desktopProfileRef} className="relative">
-                            <button
-                                type="button"
-                                onClick={toggleProfileMenu}
-                                aria-expanded={profileMenuOpen}
-                                aria-label="Open profile menu"
-                                className="flex items-center gap-2 rounded-full border border-border py-1.5 pl-2 pr-3 transition-colors hover:bg-accent"
-                            >
-                                {session.user.image ? (
-                                    <img
-                                        src={session.user.image}
-                                        alt={session.user.name}
-                                        className="size-9 rounded-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="flex size-9 items-center justify-center rounded-full bg-accent text-[#16834a]">
-                                        <UserRound size={19} />
-                                    </div>
-                                )}
-
-                                <span className="max-w-[110px] truncate text-sm font-semibold text-foreground">
-                                    {session.user.name}
+                            <div className="flex min-w-0 flex-col leading-none">
+                                <span className="max-w-[180px] truncate text-[20px] font-extrabold tracking-[-0.8px] sm:text-[22px]">
+                                    {websiteName
+                                        .trim()
+                                        .replace(/([a-z])([A-Z])/g, "$1 $2")
+                                        .split(/\s+/)
+                                        .filter(Boolean)
+                                        .map((word, index) => (
+                                            <span
+                                                key={`${word}-${index}`}
+                                                className={
+                                                    index === 0
+                                                        ? "text-foreground"
+                                                        : "bg-gradient-to-r from-[#16a34a] via-[#22a65a] to-[#0d9488] bg-clip-text text-transparent"
+                                                }
+                                            >
+                                                {index > 0 && " "}
+                                                {word}
+                                            </span>
+                                        ))}
                                 </span>
 
-                                <ChevronDown
-                                    size={15}
-                                    className={`text-muted-foreground transition-transform ${profileMenuOpen ? "rotate-180" : ""
-                                        }`}
-                                />
-                            </button>
-
-                            {profileMenuOpen && (
-                                <div className="absolute right-0 top-full z-[80] mt-3 w-56 rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl">
-                                    {profileDropdown}
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {!isLoading && !session && (
-                        <>
-                            <Link href="/login">
-                                <Button
-                                    variant="ghost"
-                                    className="h-10 rounded-full px-5 font-semibold text-foreground hover:bg-accent"
-                                >
-                                    Login
-                                </Button>
-                            </Link>
-
-                            <Link href="/register">
-                                <Button className="h-10 rounded-full bg-[#16834a] px-5 font-semibold text-white shadow-md hover:bg-[#116b3b]">
-                                    Get Started
-                                    <ArrowRight size={16} className="ml-1" />
-                                </Button>
-                            </Link>
-                        </>
-                    )}
-                </div>
-
-                {/* Mobile Actions */}
-                <div className="ml-auto flex items-center gap-2 lg:hidden">
-
-                    {/* Cart - Visible Before Login Too */}
-                    {!isLoading && (!session || isCustomer) && (
-                        <Link
-                            href={session ? "/dashboard/cart" : "/login"}
-                            className="relative flex size-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
-                            aria-label={`Shopping cart, ${cartCount} items`}
-                        >
-                            <ShoppingCart size={21} />
-                            {isCustomer && cartCount > 0 && cartBadge(true)}
+                                <span className="mt-1 max-w-[200px] truncate text-[9px] font-medium tracking-[1.8px] text-muted-foreground sm:text-[10px]">
+                                    {websiteTagline}
+                                </span>
+                            </div>
                         </Link>
-                    )}
+                    </motion.div>
 
-                    {!isLoading && session && (
-                        <div ref={mobileProfileRef} className="relative">
-                            <button
-                                type="button"
-                                onClick={toggleProfileMenu}
-                                aria-label="Profile menu"
-                                aria-expanded={profileMenuOpen}
-                                className="flex size-10 items-center justify-center overflow-hidden rounded-full border border-border bg-accent text-[#16834a]"
-                            >
-                                {session.user.image ? (
-                                    <img
-                                        src={session.user.image}
-                                        alt={session.user.name}
-                                        className="size-full object-cover"
-                                    />
-                                ) : (
-                                    <UserRound size={21} />
-                                )}
-                            </button>
+                    {/* Desktop Navigation */}
+                    {(!session || isCustomer) && (
+                        <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 lg:flex">
+                            <motion.div whileHover={{ y: -2 }}>
+                                <Link
+                                    href="/shop"
+                                    className={`text-sm font-semibold transition-colors ${pathname.startsWith("/shop")
+                                            ? "text-[#16834a]"
+                                            : "text-muted-foreground hover:text-[#16834a]"
+                                        }`}
+                                >
+                                    Shop
+                                </Link>
+                            </motion.div>
 
-                            {profileMenuOpen && (
-                                <div className="absolute right-0 top-full z-[80] mt-3 w-52 rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl">
-                                    {profileDropdown}
-                                </div>
+                            {isCustomer && (
+                                <motion.div whileHover={{ y: -2 }}>
+                                    <Link
+                                        href="/dashboard"
+                                        className={`text-sm font-semibold transition-colors ${pathname.startsWith("/dashboard")
+                                                ? "text-[#16834a]"
+                                                : "text-muted-foreground hover:text-[#16834a]"
+                                            }`}
+                                    >
+                                        Dashboard
+                                    </Link>
+                                </motion.div>
                             )}
-                        </div>
+                        </nav>
                     )}
 
-                    {/* Hamburger */}
-                    <button
-                        type="button"
-                        onClick={toggleSidebar}
-                        aria-label="Toggle navigation menu"
-                        aria-expanded={sidebarOpen}
-                        className="flex size-10 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors hover:bg-accent"
-                    >
-                        {sidebarOpen ? <X size={21} /> : <Menu size={22} />}
-                    </button>
-                </div>
-            </div>
+                    {/* Desktop Actions */}
+                    <div className="ml-auto hidden items-center gap-3 lg:flex">
+                        {!isLoading && (!session || isCustomer) && (
+                            <motion.div whileHover={{ scale: 1.1, y: -2 }} whileTap={{ scale: 0.9 }}>
+                                <Link
+                                    href={session ? "/dashboard/cart" : "/login"}
+                                    className="relative flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors hover:border-[#16834a] hover:bg-accent"
+                                    aria-label={`Shopping cart, ${cartCount} items`}
+                                >
+                                    <ShoppingCart size={20} />
+                                    {isCustomer && cartCount > 0 && cartBadge()}
+                                </Link>
+                            </motion.div>
+                        )}
 
-            {/* Mobile Sidebar Overlay */}
-            {sidebarOpen && (
-                <button
-                    type="button"
-                    aria-label="Close sidebar"
-                    onClick={() => setSidebarOpen(false)}
-                    className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] lg:hidden"
-                />
-            )}
-
-            {/* Mobile Sidebar */}
-            <aside
-                ref={sidebarRef}
-                inert={!sidebarOpen}
-                aria-hidden={!sidebarOpen}
-                className={`fixed right-0 top-0 z-[70] flex h-dvh w-[290px] max-w-[85vw] flex-col border-l border-border bg-background text-foreground shadow-2xl transition-[transform,visibility] duration-300 ease-in-out lg:hidden ${sidebarOpen
-                    ? "visible translate-x-0 pointer-events-auto"
-                    : "invisible translate-x-full pointer-events-none"
-                    }`}
-            >
-                {/* Sidebar Header */}
-                <div className="flex items-center justify-between border-b border-border px-5 py-5">
-                    <div className="min-w-0">
-                        <p className="truncate text-lg font-extrabold text-foreground">
-                            {session
-                                ? isManager
-                                    ? "Manager Panel"
-                                    : isAdmin
-                                        ? "Admin Panel"
-                                        : "My Account"
-                                : `Welcome to ${websiteName}`}
-                        </p>
-
-                        <p className="mt-1 truncate text-xs text-muted-foreground">
-                            {session
-                                ? "Manage your account"
-                                : websiteTagline}
-                        </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                        {/* Mobile Sidebar Theme Toggle */}
                         {themeToggleButton}
 
-                        <button
-                            type="button"
-                            onClick={() => setSidebarOpen(false)}
-                            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-muted-foreground hover:bg-accent/80"
-                            aria-label="Close sidebar"
-                        >
-                            <X size={19} />
-                        </button>
-                    </div>
-                </div>
+                        {!isLoading && session && (
+                            <div ref={desktopProfileRef} className="relative">
+                                <motion.button
+                                    type="button"
+                                    onClick={toggleProfileMenu}
+                                    whileHover={{ scale: 1.03 }}
+                                    whileTap={{ scale: 0.97 }}
+                                    aria-expanded={profileMenuOpen}
+                                    aria-label="Open profile menu"
+                                    className="flex items-center gap-2 rounded-full border border-border py-1.5 pl-2 pr-3 transition-colors hover:bg-accent"
+                                >
+                                    {session.user.image ? (
+                                        <img
+                                            src={session.user.image}
+                                            alt={session.user.name}
+                                            className="size-9 rounded-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex size-9 items-center justify-center rounded-full bg-accent text-[#16834a]">
+                                            <UserRound size={19} />
+                                        </div>
+                                    )}
 
-                {/* User Information */}
-                {session && (
-                    <div className="mx-4 mt-5 flex items-center gap-3 rounded-2xl bg-accent p-3">
-                        {session.user.image ? (
-                            <img
-                                src={session.user.image}
-                                alt={session.user.name}
-                                className="size-11 rounded-full object-cover"
-                            />
-                        ) : (
-                            <div className="flex size-11 items-center justify-center rounded-full bg-background text-[#16834a]">
-                                <UserRound size={21} />
+                                    <span className="max-w-[110px] truncate text-sm font-semibold text-foreground">
+                                        {session.user.name}
+                                    </span>
+
+                                    <motion.span
+                                        animate={{ rotate: profileMenuOpen ? 180 : 0 }}
+                                        transition={{ duration: 0.2 }}
+                                    >
+                                        <ChevronDown size={15} className="text-muted-foreground" />
+                                    </motion.span>
+                                </motion.button>
+
+                                <AnimatePresence>
+                                    {profileMenuOpen && (
+                                        <motion.div
+                                            variants={dropdownVariants}
+                                            initial="hidden"
+                                            animate="visible"
+                                            exit="exit"
+                                            className="absolute right-0 top-full z-[80] mt-3 w-56 rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl"
+                                        >
+                                            {profileDropdown}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </div>
                         )}
 
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-foreground">
-                                {session.user.name}
-                            </p>
-
-                            <p className="truncate text-xs text-muted-foreground">
-                                {session.user.email}
-                            </p>
-
-                            <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-wide text-[#16834a]">
-                                {role?.replace("_", " ") || "CUSTOMER"}
-                            </p>
-                        </div>
-                    </div>
-                )}
-
-                {/* Navigation */}
-                <nav className="flex-1 space-y-1 overflow-y-auto overscroll-contain px-4 py-5">
-                    {session ? (
-                        <>
-                            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
-                                {role === "CUSTOMER"
-                                    ? "My Account"
-                                    : "Dashboard Menu"}
-                            </p>
-
-                            {sidebarLinks.map((item) => {
-                                const Icon = item.icon;
-
-                                const isActive =
-                                    pathname === item.href ||
-                                    (item.href !== "/dashboard" &&
-                                        item.href !== "/manager/dashboard" &&
-                                        item.href !== "/admin/dashboard" &&
-                                        pathname.startsWith(item.href + "/"));
-
-                                return (
-                                    <Link
-                                        key={item.href}
-                                        href={item.href}
-                                        onClick={closeMenus}
-                                        className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${isActive
-                                            ? "bg-accent text-[#16834a]"
-                                            : "text-muted-foreground hover:bg-accent hover:text-[#16834a]"
-                                            }`}
-                                    >
-                                        <Icon size={19} />
-                                        {item.name}
+                        {!isLoading && !session && (
+                            <>
+                                <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                                    <Link href="/login">
+                                        <Button
+                                            variant="ghost"
+                                            className="h-10 rounded-full px-5 font-semibold text-foreground hover:bg-accent"
+                                        >
+                                            Login
+                                        </Button>
                                     </Link>
-                                );
-                            })}
+                                </motion.div>
 
-                            {/* Customer Only Account Links */}
-                            {isCustomer && (
-                                <>
-                                    <div className="my-4 border-t border-border" />
+                                <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.95 }}>
+                                    <Link href="/register">
+                                        <Button className="h-10 rounded-full bg-[#16834a] px-5 font-semibold text-white shadow-md hover:bg-[#116b3b]">
+                                            Get Started
+                                            <motion.span
+                                                className="ml-1 inline-flex"
+                                                whileHover={{ x: 4 }}
+                                            >
+                                                <ArrowRight size={16} />
+                                            </motion.span>
+                                        </Button>
+                                    </Link>
+                                </motion.div>
+                            </>
+                        )}
+                    </div>
 
-                                    <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
-                                        Account
+                    {/* Mobile Actions */}
+                    <div className="ml-auto flex items-center gap-2 lg:hidden">
+                        {!isLoading && (!session || isCustomer) && (
+                            <motion.div whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.9 }}>
+                                <Link
+                                    href={session ? "/dashboard/cart" : "/login"}
+                                    className="relative flex size-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
+                                    aria-label={`Shopping cart, ${cartCount} items`}
+                                >
+                                    <ShoppingCart size={21} />
+                                    {isCustomer && cartCount > 0 && cartBadge(true)}
+                                </Link>
+                            </motion.div>
+                        )}
+
+                        {!isLoading && session && (
+                            <div ref={mobileProfileRef} className="relative">
+                                <motion.button
+                                    type="button"
+                                    onClick={toggleProfileMenu}
+                                    whileHover={{ scale: 1.08 }}
+                                    whileTap={{ scale: 0.92 }}
+                                    aria-label="Profile menu"
+                                    aria-expanded={profileMenuOpen}
+                                    className="flex size-10 items-center justify-center overflow-hidden rounded-full border border-border bg-accent text-[#16834a]"
+                                >
+                                    {session.user.image ? (
+                                        <img
+                                            src={session.user.image}
+                                            alt={session.user.name}
+                                            className="size-full object-cover"
+                                        />
+                                    ) : (
+                                        <UserRound size={21} />
+                                    )}
+                                </motion.button>
+
+                                <AnimatePresence>
+                                    {profileMenuOpen && (
+                                        <motion.div
+                                            variants={dropdownVariants}
+                                            initial="hidden"
+                                            animate="visible"
+                                            exit="exit"
+                                            className="absolute right-0 top-full z-[80] mt-3 w-52 rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-xl"
+                                        >
+                                            {profileDropdown}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        )}
+
+                        <motion.button
+                            type="button"
+                            onClick={toggleSidebar}
+                            whileTap={{ scale: 0.85 }}
+                            aria-label="Toggle navigation menu"
+                            aria-expanded={sidebarOpen}
+                            className="flex size-10 items-center justify-center rounded-full border border-border bg-background text-foreground transition-colors hover:bg-accent"
+                        >
+                            <AnimatePresence mode="wait" initial={false}>
+                                <motion.span
+                                    key={sidebarOpen ? "close" : "menu"}
+                                    initial={{ opacity: 0, rotate: -90, scale: 0.5 }}
+                                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                                    exit={{ opacity: 0, rotate: 90, scale: 0.5 }}
+                                    transition={{ duration: 0.2 }}
+                                >
+                                    {sidebarOpen ? <X size={21} /> : <Menu size={22} />}
+                                </motion.span>
+                            </AnimatePresence>
+                        </motion.button>
+                    </div>
+                </div>
+
+                {/* Mobile Sidebar Overlay */}
+                <AnimatePresence>
+                    {sidebarOpen && (
+                        <motion.button
+                            type="button"
+                            aria-label="Close sidebar"
+                            onClick={() => setSidebarOpen(false)}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] lg:hidden"
+                        />
+                    )}
+                </AnimatePresence>
+
+                {/* Mobile Sidebar */}
+                <AnimatePresence>
+                    {sidebarOpen && (
+                        <motion.aside
+                            ref={sidebarRef}
+                            variants={sidebarVariants}
+                            initial="hidden"
+                            animate="visible"
+                            exit="exit"
+                            className="fixed right-0 top-0 z-[70] flex h-dvh w-[290px] max-w-[85vw] flex-col border-l border-border bg-background text-foreground shadow-2xl lg:hidden"
+                        >
+                            {/* Sidebar Header */}
+                            <div className="flex items-center justify-between border-b border-border px-5 py-5">
+                                <div className="min-w-0">
+                                    <p className="truncate text-lg font-extrabold text-foreground">
+                                        {session
+                                            ? isManager
+                                                ? "Manager Panel"
+                                                : isAdmin
+                                                    ? "Admin Panel"
+                                                    : "My Account"
+                                            : `Welcome to ${websiteName}`}
                                     </p>
 
-                                    <Link
-                                        href={profileHref}
-                                        onClick={closeMenus}
-                                        className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${pathname === profileHref ||
-                                            pathname.startsWith(profileHref + "/")
-                                            ? "bg-accent text-[#16834a]"
-                                            : "text-muted-foreground hover:bg-accent hover:text-[#16834a]"
-                                            }`}
-                                    >
-                                        <UserRound size={19} />
-                                        My Profile
-                                    </Link>
+                                    <p className="mt-1 truncate text-xs text-muted-foreground">
+                                        {session
+                                            ? "Manage your account"
+                                            : websiteTagline}
+                                    </p>
+                                </div>
 
-                                    <Link
-                                        href="/"
-                                        onClick={closeMenus}
-                                        className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-[#16834a]"
+                                <div className="flex shrink-0 items-center gap-2">
+                                    {themeToggleButton}
+
+                                    <motion.button
+                                        type="button"
+                                        whileHover={{ rotate: 90 }}
+                                        whileTap={{ scale: 0.9 }}
+                                        onClick={() => setSidebarOpen(false)}
+                                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-muted-foreground hover:bg-accent/80"
+                                        aria-label="Close sidebar"
                                     >
-                                        <ShoppingBag size={19} />
-                                        Back to Website
-                                    </Link>
-                                </>
+                                        <X size={19} />
+                                    </motion.button>
+                                </div>
+                            </div>
+
+                            {/* User Information */}
+                            {session && (
+                                <div className="mx-4 mt-5 flex items-center gap-3 rounded-2xl bg-accent p-3">
+                                    {session.user.image ? (
+                                        <img
+                                            src={session.user.image}
+                                            alt={session.user.name}
+                                            className="size-11 rounded-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex size-11 items-center justify-center rounded-full bg-background text-[#16834a]">
+                                            <UserRound size={21} />
+                                        </div>
+                                    )}
+
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-bold text-foreground">
+                                            {session.user.name}
+                                        </p>
+
+                                        <p className="truncate text-xs text-muted-foreground">
+                                            {session.user.email}
+                                        </p>
+
+                                        <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-wide text-[#16834a]">
+                                            {role?.replace("_", " ") || "CUSTOMER"}
+                                        </p>
+                                    </div>
+                                </div>
                             )}
-                        </>
-                    ) : (
-                        <>
-                            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
-                                Explore {websiteName}
-                            </p>
 
-                            <Link
-                                href="/shop"
-                                onClick={closeMenus}
-                                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-[#16834a]"
-                            >
-                                <ShoppingBag size={19} />
-                                Shop
-                            </Link>
+                            {/* Navigation */}
+                            <nav className="flex-1 space-y-1 overflow-y-auto overscroll-contain px-4 py-5">
+                                {session ? (
+                                    <>
+                                        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
+                                            {role === "CUSTOMER" ? "My Account" : "Dashboard Menu"}
+                                        </p>
 
-                            <div className="my-4 border-t border-border" />
+                                        {sidebarLinks.map((item, index) => {
+                                            const Icon = item.icon;
 
-                            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
-                                Your Account
-                            </p>
+                                            const isActive =
+                                                pathname === item.href ||
+                                                (item.href !== "/dashboard" &&
+                                                    item.href !== "/manager/dashboard" &&
+                                                    item.href !== "/admin/dashboard" &&
+                                                    pathname.startsWith(item.href + "/"));
 
-                            <Link
-                                href="/login"
-                                onClick={closeMenus}
-                                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-[#16834a]"
-                            >
-                                <UserRound size={19} />
-                                Login
-                            </Link>
+                                            return (
+                                                <motion.div
+                                                    key={item.href}
+                                                    variants={itemVariants}
+                                                    initial="hidden"
+                                                    animate="visible"
+                                                    transition={{
+                                                        duration: 0.25,
+                                                        delay: index * 0.045,
+                                                    }}
+                                                >
+                                                    <Link
+                                                        href={item.href}
+                                                        onClick={closeMenus}
+                                                        className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${isActive
+                                                                ? "bg-accent text-[#16834a]"
+                                                                : "text-muted-foreground hover:bg-accent hover:text-[#16834a]"
+                                                            }`}
+                                                    >
+                                                        <Icon size={19} />
+                                                        {item.name}
+                                                    </Link>
+                                                </motion.div>
+                                            );
+                                        })}
 
-                            <Link
-                                href="/register"
-                                onClick={closeMenus}
-                                className="flex items-center gap-3 rounded-xl bg-[#16834a] px-3 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#116b3b]"
-                            >
-                                <ArrowRight size={19} />
-                                Register
-                            </Link>
-                        </>
+                                        {/* Customer Only Account Links */}
+                                        {isCustomer && (
+                                            <>
+                                                <div className="my-4 border-t border-border" />
+
+                                                <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
+                                                    Account
+                                                </p>
+
+                                                <motion.div variants={itemVariants} initial="hidden" animate="visible">
+                                                    <Link
+                                                        href={profileHref}
+                                                        onClick={closeMenus}
+                                                        className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${pathname === profileHref ||
+                                                                pathname.startsWith(profileHref + "/")
+                                                                ? "bg-accent text-[#16834a]"
+                                                                : "text-muted-foreground hover:bg-accent hover:text-[#16834a]"
+                                                            }`}
+                                                    >
+                                                        <UserRound size={19} />
+                                                        My Profile
+                                                    </Link>
+                                                </motion.div>
+
+                                                <motion.div variants={itemVariants} initial="hidden" animate="visible">
+                                                    <Link
+                                                        href="/"
+                                                        onClick={closeMenus}
+                                                        className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-[#16834a]"
+                                                    >
+                                                        <ShoppingBag size={19} />
+                                                        Back to Website
+                                                    </Link>
+                                                </motion.div>
+                                            </>
+                                        )}
+                                    </>
+                                ) : (
+                                    <>
+                                        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
+                                            Explore {websiteName}
+                                        </p>
+
+                                        <motion.div variants={itemVariants} initial="hidden" animate="visible">
+                                            <Link
+                                                href="/shop"
+                                                onClick={closeMenus}
+                                                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-[#16834a]"
+                                            >
+                                                <ShoppingBag size={19} />
+                                                Shop
+                                            </Link>
+                                        </motion.div>
+
+                                        <div className="my-4 border-t border-border" />
+
+                                        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[1.5px] text-muted-foreground">
+                                            Your Account
+                                        </p>
+
+                                        <motion.div variants={itemVariants} initial="hidden" animate="visible">
+                                            <Link
+                                                href="/login"
+                                                onClick={closeMenus}
+                                                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-[#16834a]"
+                                            >
+                                                <UserRound size={19} />
+                                                Login
+                                            </Link>
+                                        </motion.div>
+
+                                        <motion.div variants={itemVariants} initial="hidden" animate="visible">
+                                            <Link
+                                                href="/register"
+                                                onClick={closeMenus}
+                                                className="flex items-center gap-3 rounded-xl bg-[#16834a] px-3 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#116b3b]"
+                                            >
+                                                <ArrowRight size={19} />
+                                                Register
+                                            </Link>
+                                        </motion.div>
+                                    </>
+                                )}
+                            </nav>
+
+                            {/* Sidebar Footer */}
+                            {session && (
+                                <div className="border-t border-border p-4">
+                                    <motion.button
+                                        type="button"
+                                        disabled={isLoggingOut}
+                                        whileHover={{ x: 4 }}
+                                        whileTap={{ scale: 0.97 }}
+                                        onClick={handleLogout}
+                                        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                                    >
+                                        <LogOut size={19} />
+                                        {isLoggingOut ? "Logging out..." : "Logout"}
+                                    </motion.button>
+                                </div>
+                            )}
+                        </motion.aside>
                     )}
-                </nav>
+                </AnimatePresence>
+            </motion.header>
 
-                {/* Sidebar Footer */}
-                {session && (
-                    <div className="border-t border-border p-4">
-                        <button
-                            type="button"
-                            disabled={isLoggingOut}
-                            onClick={handleLogout}
-                            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 transition-colors hover:bg-red-500/10 disabled:opacity-50"
-                        >
-                            <LogOut size={19} />
-                            {isLoggingOut ? "Logging out..." : "Logout"}
-                        </button>
-                    </div>
-                )}
-            </aside>
-        </header>
+            {/* Customer Offer Popup */}
+            {!isLoading && <OfferPopup isCustomer={isCustomer} />}
+        </>
     );
 }

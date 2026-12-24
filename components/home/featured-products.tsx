@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
     ArrowRight,
@@ -9,6 +9,7 @@ import {
     Tag,
     Loader2,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 
 import {
@@ -27,7 +28,9 @@ export default function FeaturedProducts() {
     const [error, setError] = useState("");
     const [addingProduct, setAddingProduct] = useState<string | null>(null);
 
-    // Fetch Featured Products
+    // Store previous product IDs
+    const previousProductIds = useRef<string[]>([]);
+
     // Fetch Featured Products
     const fetchFeaturedProducts = useCallback(async () => {
         try {
@@ -43,13 +46,42 @@ export default function FeaturedProducts() {
                     product.status === "ACTIVE" && product.stock > 0
             );
 
-            // Randomize products
-            const shuffledProducts = [...activeProducts].sort(
-                () => Math.random() - 0.5
+            // Fisher-Yates Random Shuffle
+            const shuffledProducts = [...activeProducts];
+
+            for (let i = shuffledProducts.length - 1; i > 0; i--) {
+                const randomIndex = Math.floor(Math.random() * (i + 1));
+
+                [shuffledProducts[i], shuffledProducts[randomIndex]] = [
+                    shuffledProducts[randomIndex],
+                    shuffledProducts[i],
+                ];
+            }
+
+            // Select 4 random products
+            let selectedProducts = shuffledProducts.slice(0, 4);
+
+            // Avoid showing the same 4 products again
+            const currentIds = selectedProducts
+                .map((product) => product._id)
+                .sort();
+
+            const previousIds = [...previousProductIds.current].sort();
+
+            const sameProducts =
+                currentIds.length === previousIds.length &&
+                currentIds.every((id, index) => id === previousIds[index]);
+
+            if (sameProducts && shuffledProducts.length > 4) {
+                selectedProducts = shuffledProducts.slice(1, 5);
+            }
+
+            // Save current product IDs
+            previousProductIds.current = selectedProducts.map(
+                (product) => product._id
             );
 
-            // Show 4 random products
-            setProducts(shuffledProducts.slice(0, 4));
+            setProducts(selectedProducts);
         } catch (err) {
             console.error("Featured products error:", err);
             setError("Unable to load featured products.");
@@ -73,12 +105,14 @@ export default function FeaturedProducts() {
         }
     }, []);
 
+    // Initial Fetch + 30 Seconds Auto Refresh
     useEffect(() => {
         fetchFeaturedProducts();
         fetchProductCategories();
 
         const interval = setInterval(() => {
             fetchFeaturedProducts();
+            fetchProductCategories();
         }, 30_000);
 
         return () => clearInterval(interval);
@@ -229,132 +263,160 @@ export default function FeaturedProducts() {
                         </p>
                     </div>
                 ) : (
-                    /* Product Grid */
-                    <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-                        {products.map((product) => {
-                            const sellingPrice = getSellingPrice(product);
-                            const discount = getDiscount(product);
-                            const isAdding = addingProduct === product._id;
-                            const outOfStock = product.stock <= 0;
+                    /* Animated Product Grid */
+                    <AnimatePresence mode="wait">
+                        <motion.div
+                            key={products.map((product) => product._id).join("-")}
+                            initial={{
+                                opacity: 0,
+                                y: 20,
+                            }}
+                            animate={{
+                                opacity: 1,
+                                y: 0,
+                            }}
+                            exit={{
+                                opacity: 0,
+                                y: -15,
+                            }}
+                            transition={{
+                                duration: 0.6,
+                                ease: "easeInOut",
+                            }}
+                            className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
+                        >
+                            {products.map((product) => {
+                                const sellingPrice = getSellingPrice(product);
+                                const discount = getDiscount(product);
+                                const isAdding =
+                                    addingProduct === product._id;
+                                const outOfStock = product.stock <= 0;
 
-                            return (
-                                <div
-                                    key={product._id}
-                                    className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-green-900/5 sm:rounded-3xl"
-                                >
-                                    {/* Product Image */}
-                                    <div className="relative aspect-square overflow-hidden bg-muted">
-                                        <Link
-                                            href={`/shop/${product._id}`}
-                                            className="block h-full w-full"
-                                        >
-                                            <img
-                                                src={product.image}
-                                                alt={product.name}
-                                                loading="lazy"
-                                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                                            />
-                                        </Link>
+                                return (
+                                    <div
+                                        key={product._id}
+                                        className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-green-900/5 sm:rounded-3xl"
+                                    >
+                                        {/* Product Image */}
+                                        <div className="relative aspect-square overflow-hidden bg-muted">
+                                            <Link
+                                                href={`/shop/${product._id}`}
+                                                className="block h-full w-full"
+                                            >
+                                                <img
+                                                    src={product.image}
+                                                    alt={product.name}
+                                                    loading="lazy"
+                                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                                />
+                                            </Link>
 
-                                        {/* Discount Badge */}
-                                        {discount > 0 && (
-                                            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#16834a] px-2 py-1 text-[10px] font-bold text-white shadow-sm sm:left-3 sm:top-3 sm:px-3 sm:text-xs">
-                                                <Tag size={11} />
-                                                {discount}% OFF
-                                            </span>
-                                        )}
-
-                                        {/* Stock */}
-                                        <span
-                                            className={`absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold shadow-sm sm:bottom-3 sm:right-3 sm:px-3 sm:text-xs ${outOfStock
-                                                ? "bg-red-500 text-white dark:bg-red-500"
-                                                : "bg-[#16834a] text-white dark:bg-[#16834a]"
-                                                }`}
-                                        >
-                                            {outOfStock ? "Out of Stock" : "In Stock"}
-                                        </span>
-                                    </div>
-
-                                    {/* Product Details */}
-                                    <div className="p-3 sm:p-4">
-                                        <div className="mb-2 flex items-center justify-between gap-1">
-                                            <span className="truncate text-[10px] font-semibold text-[#16834a] sm:text-xs">
-                                                {getCategoryName(
-                                                    product.categoryId
-                                                )}
-                                            </span>
-
-                                            <span className="shrink-0 text-[10px] font-medium text-muted-foreground sm:text-xs">
-                                                {product.unit}
-                                            </span>
-                                        </div>
-
-                                        <Link href={`/shop/${product._id}`}>
-                                            <h3 className="line-clamp-1 text-sm font-bold text-foreground transition hover:text-[#16834a] sm:text-base">
-                                                {product.name}
-                                            </h3>
-                                        </Link>
-
-                                        <p className="mt-1 truncate text-[10px] text-muted-foreground sm:text-xs">
-                                            Sold by{" "}
-                                            {product.store?.storeName ||
-                                                "GreenBasket Store"}
-                                        </p>
-
-                                        {/* Price */}
-                                        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-                                            <span className="text-base font-extrabold text-foreground sm:text-lg">
-                                                ৳
-                                                {sellingPrice.toLocaleString(
-                                                    "en-BD"
-                                                )}
-                                            </span>
-
+                                            {/* Discount Badge */}
                                             {discount > 0 && (
-                                                <span className="text-[11px] text-muted-foreground line-through sm:text-xs">
-                                                    ৳
-                                                    {product.price.toLocaleString(
-                                                        "en-BD"
-                                                    )}
+                                                <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#16834a] px-2 py-1 text-[10px] font-bold text-white shadow-sm sm:left-3 sm:top-3 sm:px-3 sm:text-xs">
+                                                    <Tag size={11} />
+                                                    {discount}% OFF
                                                 </span>
                                             )}
 
-                                            <span className="text-[10px] text-muted-foreground">
-                                                / {product.unit}
+                                            {/* Stock */}
+                                            <span
+                                                className={`absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold shadow-sm sm:bottom-3 sm:right-3 sm:px-3 sm:text-xs ${outOfStock
+                                                        ? "bg-red-500 text-white dark:bg-red-500"
+                                                        : "bg-[#16834a] text-white dark:bg-[#16834a]"
+                                                    }`}
+                                            >
+                                                {outOfStock
+                                                    ? "Out of Stock"
+                                                    : "In Stock"}
                                             </span>
                                         </div>
 
-                                        {/* Add to Cart */}
-                                        <button
-                                            type="button"
-                                            disabled={outOfStock || isAdding}
-                                            onClick={() =>
-                                                handleAddToCart(product)
-                                            }
-                                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#e9f7ef] px-2 py-2.5 text-xs font-bold text-[#16834a] transition duration-300 hover:bg-[#16834a] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:py-3 sm:text-sm dark:bg-[#153b27] dark:text-[#b5f2c5] dark:hover:bg-[#16834a] dark:hover:text-white"
-                                        >
-                                            {isAdding ? (
-                                                <>
-                                                    <Loader2
-                                                        size={15}
-                                                        className="animate-spin"
-                                                    />
-                                                    Adding...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <ShoppingCart size={15} />
-                                                    {outOfStock
-                                                        ? "Out of Stock"
-                                                        : "Add to Cart"}
-                                                </>
-                                            )}
-                                        </button>
+                                        {/* Product Details */}
+                                        <div className="p-3 sm:p-4">
+                                            <div className="mb-2 flex items-center justify-between gap-1">
+                                                <span className="truncate text-[10px] font-semibold text-[#16834a] sm:text-xs">
+                                                    {getCategoryName(
+                                                        product.categoryId
+                                                    )}
+                                                </span>
+
+                                                <span className="shrink-0 text-[10px] font-medium text-muted-foreground sm:text-xs">
+                                                    {product.unit}
+                                                </span>
+                                            </div>
+
+                                            <Link href={`/shop/${product._id}`}>
+                                                <h3 className="line-clamp-1 text-sm font-bold text-foreground transition hover:text-[#16834a] sm:text-base">
+                                                    {product.name}
+                                                </h3>
+                                            </Link>
+
+                                            <p className="mt-1 truncate text-[10px] text-muted-foreground sm:text-xs">
+                                                Sold by{" "}
+                                                {product.store?.storeName ||
+                                                    "GreenBasket Store"}
+                                            </p>
+
+                                            {/* Price */}
+                                            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <span className="text-base font-extrabold text-foreground sm:text-lg">
+                                                    ৳
+                                                    {sellingPrice.toLocaleString(
+                                                        "en-BD"
+                                                    )}
+                                                </span>
+
+                                                {discount > 0 && (
+                                                    <span className="text-[11px] text-muted-foreground line-through sm:text-xs">
+                                                        ৳
+                                                        {product.price.toLocaleString(
+                                                            "en-BD"
+                                                        )}
+                                                    </span>
+                                                )}
+
+                                                <span className="text-[10px] text-muted-foreground">
+                                                    / {product.unit}
+                                                </span>
+                                            </div>
+
+                                            {/* Add to Cart */}
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    outOfStock || isAdding
+                                                }
+                                                onClick={() =>
+                                                    handleAddToCart(product)
+                                                }
+                                                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#e9f7ef] px-2 py-2.5 text-xs font-bold text-[#16834a] transition duration-300 hover:bg-[#16834a] hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:py-3 sm:text-sm dark:bg-[#153b27] dark:text-[#b5f2c5] dark:hover:bg-[#16834a] dark:hover:text-white"
+                                            >
+                                                {isAdding ? (
+                                                    <>
+                                                        <Loader2
+                                                            size={15}
+                                                            className="animate-spin"
+                                                        />
+                                                        Adding...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <ShoppingCart
+                                                            size={15}
+                                                        />
+                                                        {outOfStock
+                                                            ? "Out of Stock"
+                                                            : "Add to Cart"}
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                                );
+                            })}
+                        </motion.div>
+                    </AnimatePresence>
                 )}
             </div>
         </section>

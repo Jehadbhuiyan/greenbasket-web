@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import {
     Search,
     ShoppingCart,
@@ -61,7 +62,6 @@ export default function ShopPage() {
     const [addingProduct, setAddingProduct] = useState<string | null>(null);
 
     // One random seed for each Shop page visit.
-    // The same seed maintains a stable order across pagination.
     const [shuffleSeed] = useState(
         () => Math.floor(Math.random() * 2147483646) + 1
     );
@@ -69,7 +69,7 @@ export default function ShopPage() {
     // Prevent older requests from overwriting newer results.
     const [requestVersion] = useState({ current: 0 });
 
-    // Check whether product has a valid discount.
+    // Check product discount.
     const hasDiscount = (product: Product) => {
         return (
             product.discountPrice != null &&
@@ -87,14 +87,14 @@ export default function ShopPage() {
         );
     };
 
-    // Get final selling price.
+    // Get selling price.
     const getSellingPrice = (product: Product) => {
         return hasDiscount(product)
             ? product.discountPrice!
             : product.price;
     };
 
-    // Fetch public products.
+    // Fetch products.
     const fetchProducts = useCallback(async () => {
         const currentRequest = ++requestVersion.current;
 
@@ -115,7 +115,6 @@ export default function ShopPage() {
                 discountOnly,
             });
 
-            // Ignore outdated responses.
             if (currentRequest !== requestVersion.current) return;
 
             const activeProducts = response.data.products.filter(
@@ -165,7 +164,6 @@ export default function ShopPage() {
 
             setCategories(activeCategories);
 
-            // Reset selected category if it is no longer active.
             if (
                 selectedCategory !== "all" &&
                 !activeCategories.some(
@@ -191,12 +189,11 @@ export default function ShopPage() {
         }
     }, []);
 
-    // Load products when filters or pagination change.
+    // Load products.
     useEffect(() => {
         fetchProducts();
 
         return () => {
-            // Invalidate the previous request on cleanup.
             requestVersion.current++;
         };
     }, [fetchProducts, requestVersion]);
@@ -240,7 +237,7 @@ export default function ShopPage() {
         };
     }, [fetchCategories]);
 
-    // Get category name.
+    // Category name.
     const getCategoryName = (categoryId: string) => {
         return (
             categories.find(
@@ -249,7 +246,7 @@ export default function ShopPage() {
         );
     };
 
-    // Get coupons applicable to a product.
+    // Get product coupons.
     const getProductCoupons = (product: Product) => {
         const now = new Date();
 
@@ -275,7 +272,7 @@ export default function ShopPage() {
             : `৳${coupon.discountValue} OFF`;
     };
 
-    // Add product to cart.
+    // Add to cart.
     const handleAddToCart = async (product: Product) => {
         if (!product._id) return;
 
@@ -301,7 +298,7 @@ export default function ShopPage() {
         }
     };
 
-    // Reset all filters.
+    // Reset filters.
     const resetFilters = () => {
         setSearch("");
         setSelectedCategory("all");
@@ -310,14 +307,14 @@ export default function ShopPage() {
         setCurrentPage(1);
     };
 
-    // Check active filters.
+    // Active filters.
     const hasActiveFilters =
         search.trim() !== "" ||
         selectedCategory !== "all" ||
         sortBy !== "random" ||
         discountOnly;
 
-    // Generate pagination numbers.
+    // Pagination numbers.
     const paginationPages = useMemo(() => {
         const pages: number[] = [];
 
@@ -332,11 +329,17 @@ export default function ShopPage() {
     }, [currentPage, totalPages]);
 
     return (
-        <main className="min-h-screen bg-background">
+        <main className="min-h-screen overflow-hidden bg-background">
             <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
 
-                {/* Page Heading */}
-                <div className="mb-7 flex flex-col gap-3 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">
+                {/* Page Heading Animation */}
+                <motion.div
+                    initial={{ opacity: 0, y: -30 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: false, amount: 0.2 }}
+                    transition={{ duration: 0.7, ease: "easeOut" }}
+                    className="mb-7 flex flex-col gap-3 sm:mb-9 sm:flex-row sm:items-end sm:justify-between"
+                >
                     <div>
                         <span className="mb-2 inline-block text-xs font-bold uppercase tracking-[2px] text-[#16834a] dark:text-green-400">
                             GreenBasket Marketplace
@@ -367,10 +370,16 @@ export default function ShopPage() {
                                 : "Products Available"}
                         </span>
                     </div>
-                </div>
+                </motion.div>
 
-                {/* Search and Filter */}
-                <section className="mb-7 rounded-2xl border border-border bg-card p-3 shadow-sm sm:mb-9 sm:p-4">
+                {/* Search and Filter Animation */}
+                <motion.section
+                    initial={{ opacity: 0, y: 40 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: false, amount: 0.15 }}
+                    transition={{ duration: 0.7, ease: "easeOut" }}
+                    className="mb-7 rounded-2xl border border-border bg-card p-3 shadow-sm sm:mb-9 sm:p-4"
+                >
                     <div className="flex flex-col gap-3 lg:flex-row">
 
                         {/* Search */}
@@ -531,7 +540,7 @@ export default function ShopPage() {
                             </button>
                         )}
                     </div>
-                </section>
+                </motion.section>
 
                 {/* Loading State */}
                 {loading ? (
@@ -554,7 +563,11 @@ export default function ShopPage() {
                         ))}
                     </div>
                 ) : error ? (
-                    <div className="rounded-2xl border border-red-200 bg-card px-5 py-16 text-center dark:border-red-500/20">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="rounded-2xl border border-red-200 bg-card px-5 py-16 text-center dark:border-red-500/20"
+                    >
                         <p className="text-sm font-medium text-red-500">
                             {error}
                         </p>
@@ -567,9 +580,13 @@ export default function ShopPage() {
                             <RefreshCw size={15} />
                             Try Again
                         </button>
-                    </div>
+                    </motion.div>
                 ) : products.length === 0 ? (
-                    <div className="rounded-2xl border border-border bg-card px-5 py-16 text-center">
+                    <motion.div
+                        initial={{ opacity: 0, y: 25 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="rounded-2xl border border-border bg-card px-5 py-16 text-center"
+                    >
                         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e9f7ef] text-[#16834a] dark:bg-green-500/10 dark:text-green-400">
                             {discountOnly ? (
                                 <Tag size={28} />
@@ -597,12 +614,12 @@ export default function ShopPage() {
                         >
                             Clear Filters
                         </button>
-                    </div>
+                    </motion.div>
                 ) : (
                     <>
                         {/* Product Grid */}
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:gap-6">
-                            {products.map((product) => {
+                            {products.map((product, index) => {
                                 const sellingPrice =
                                     getSellingPrice(product);
 
@@ -619,9 +636,34 @@ export default function ShopPage() {
                                     getProductCoupons(product);
 
                                 return (
-                                    <article
+                                    <motion.article
                                         key={product._id}
-                                        className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-green-900/5 sm:rounded-3xl"
+                                        initial={{
+                                            opacity: 0,
+                                            y: 35,
+                                            scale: 0.96,
+                                        }}
+                                        whileInView={{
+                                            opacity: 1,
+                                            y: 0,
+                                            scale: 1,
+                                        }}
+                                        viewport={{
+                                            once: false,
+                                            amount: 0.15,
+                                        }}
+                                        transition={{
+                                            duration: 0.55,
+                                            delay: (index % 4) * 0.08,
+                                            ease: "easeOut",
+                                        }}
+                                        whileHover={{
+                                            y: -6,
+                                            transition: {
+                                                duration: 0.25,
+                                            },
+                                        }}
+                                        className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow duration-300 hover:shadow-xl hover:shadow-green-900/5 sm:rounded-3xl"
                                     >
                                         {/* Product Image */}
                                         <div className="relative aspect-square overflow-hidden bg-[#f1f6f1] dark:bg-[#202b24]">
@@ -629,14 +671,19 @@ export default function ShopPage() {
                                                 href={`/shop/${product._id}`}
                                                 className="block h-full w-full"
                                             >
-                                                <img
+                                                <motion.img
                                                     src={product.image}
                                                     alt={product.name}
                                                     loading="lazy"
-                                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                                    whileHover={{ scale: 1.1 }}
+                                                    transition={{
+                                                        duration: 0.5,
+                                                    }}
+                                                    className="h-full w-full object-cover"
                                                 />
                                             </Link>
 
+                                            {/* Discount Badge */}
                                             {discount > 0 && (
                                                 <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#16834a] px-2 py-1 text-[10px] font-bold text-white shadow-sm sm:left-3 sm:top-3 sm:px-3 sm:text-xs">
                                                     <Tag size={11} />
@@ -644,6 +691,7 @@ export default function ShopPage() {
                                                 </span>
                                             )}
 
+                                            {/* Stock */}
                                             <span
                                                 className={`absolute bottom-2 right-2 rounded-full px-2 py-1 text-[9px] font-bold shadow-sm sm:bottom-3 sm:right-3 sm:px-3 sm:text-xs ${outOfStock
                                                         ? "bg-red-500 text-white"
@@ -711,6 +759,24 @@ export default function ShopPage() {
                                                 </span>
                                             </div>
 
+                                            {/* Coupon Information */}
+                                            {productCoupons.length > 0 && (
+                                                <div className="mt-2 flex flex-wrap gap-1">
+                                                    {productCoupons
+                                                        .slice(0, 2)
+                                                        .map((coupon) => (
+                                                            <span
+                                                                key={coupon._id}
+                                                                className="rounded-md bg-green-50 px-2 py-1 text-[9px] font-bold text-green-700 dark:bg-green-500/10 dark:text-green-400"
+                                                            >
+                                                                {getCouponDiscountLabel(
+                                                                    coupon
+                                                                )}
+                                                            </span>
+                                                        ))}
+                                                </div>
+                                            )}
+
                                             {/* Add to Cart */}
                                             <button
                                                 type="button"
@@ -743,14 +809,31 @@ export default function ShopPage() {
                                                 )}
                                             </button>
                                         </div>
-                                    </article>
+                                    </motion.article>
                                 );
                             })}
                         </div>
 
-                        {/* Pagination */}
+                        {/* Pagination Animation */}
                         {totalPages > 1 && (
-                            <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
+                            <motion.div
+                                initial={{
+                                    opacity: 0,
+                                    y: 25,
+                                }}
+                                whileInView={{
+                                    opacity: 1,
+                                    y: 0,
+                                }}
+                                viewport={{
+                                    once: false,
+                                    amount: 0.2,
+                                }}
+                                transition={{
+                                    duration: 0.5,
+                                }}
+                                className="mt-10 flex flex-wrap items-center justify-center gap-2"
+                            >
                                 <button
                                     type="button"
                                     disabled={currentPage === 1}
@@ -834,7 +917,7 @@ export default function ShopPage() {
                                 >
                                     <ChevronRight size={18} />
                                 </button>
-                            </div>
+                            </motion.div>
                         )}
                     </>
                 )}

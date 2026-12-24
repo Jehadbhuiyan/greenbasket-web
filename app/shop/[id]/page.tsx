@@ -7,8 +7,10 @@ import {
     useRef,
     useState,
 } from "react";
+
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { motion } from "framer-motion";
 
 import {
     ArrowLeft,
@@ -46,6 +48,16 @@ import {
 import { addToCart } from "@/lib/api/cart.api";
 import { getCurrentSession } from "@/lib/api/auth.api";
 
+const revealViewport = {
+    once: false,
+    amount: 0.15,
+};
+
+const revealTransition = {
+    duration: 0.65,
+    ease: "easeOut" as const,
+};
+
 export default function ProductDetailsPage() {
     const params = useParams<{ id: string }>();
     const router = useRouter();
@@ -65,10 +77,6 @@ export default function ProductDetailsPage() {
     const [loading, setLoading] = useState(true);
     const [addingToCart, setAddingToCart] = useState(false);
     const [error, setError] = useState("");
-
-    // =========================================
-    // Fetch Related Products
-    // =========================================
 
     // =========================================
     // Fetch Related Products
@@ -97,6 +105,7 @@ export default function ProductDetailsPage() {
             setRelatedProducts([]);
         }
     };
+
     // =========================================
     // Fetch Product Details
     // =========================================
@@ -110,7 +119,6 @@ export default function ProductDetailsPage() {
             setRelatedProducts([]);
             setQuantity(1);
 
-            // Reset auto add guard when product changes
             autoAddHandled.current = false;
 
             const response = await getProductById(productId);
@@ -192,7 +200,6 @@ export default function ProductDetailsPage() {
                     ? Math.min(requestedQuantity, product.stock)
                     : 1;
 
-            // Remove temporary query parameters
             const cleanUrl = `/shop/${product._id}`;
 
             try {
@@ -202,7 +209,6 @@ export default function ProductDetailsPage() {
                     return;
                 }
 
-                // Verify login session
                 const session = await getCurrentSession();
 
                 if (!session?.user) {
@@ -228,7 +234,6 @@ export default function ProductDetailsPage() {
                     `${product.name} added to cart successfully!`,
                 );
 
-                // Remove query to prevent duplicate cart insertion
                 router.replace(cleanUrl);
                 router.refresh();
             } catch (err) {
@@ -240,7 +245,6 @@ export default function ProductDetailsPage() {
                         : "Failed to add product to cart.",
                 );
 
-                // Remove pending action after failure
                 router.replace(cleanUrl);
             } finally {
                 setAddingToCart(false);
@@ -367,10 +371,8 @@ export default function ProductDetailsPage() {
         if (!product || outOfStock || addingToCart) return;
 
         try {
-            // Check current login session first
             const session = await getCurrentSession();
 
-            // If not logged in, redirect to login
             if (!session?.user) {
                 const redirectUrl =
                     `/shop/${product._id}?addToCart=true&quantity=${quantity}`;
@@ -382,7 +384,6 @@ export default function ProductDetailsPage() {
                 return;
             }
 
-            // Logged in: add product to cart
             setAddingToCart(true);
 
             await addToCart({
@@ -411,13 +412,17 @@ export default function ProductDetailsPage() {
     if (loading) {
         return (
             <main className="flex min-h-[70vh] items-center justify-center bg-background px-4">
-                <div className="flex flex-col items-center gap-3">
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex flex-col items-center gap-3"
+                >
                     <Loader2 className="h-10 w-10 animate-spin text-green-600 dark:text-green-400" />
 
                     <p className="text-sm font-medium text-muted-foreground">
                         Loading product details...
                     </p>
-                </div>
+                </motion.div>
             </main>
         );
     }
@@ -429,7 +434,12 @@ export default function ProductDetailsPage() {
     if (error || !product) {
         return (
             <main className="flex min-h-[70vh] items-center justify-center bg-background px-4">
-                <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
+                <motion.div
+                    initial={{ opacity: 0, y: 30, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={revealTransition}
+                    className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-sm"
+                >
                     <Package className="mx-auto mb-4 h-12 w-12 text-muted-foreground/50" />
 
                     <h2 className="text-xl font-bold text-foreground">
@@ -456,7 +466,7 @@ export default function ProductDetailsPage() {
                             Back to Shop
                         </Link>
                     </div>
-                </div>
+                </motion.div>
             </main>
         );
     }
@@ -466,11 +476,17 @@ export default function ProductDetailsPage() {
     // =========================================
 
     return (
-        <main className="min-h-screen bg-background">
+        <main className="min-h-screen overflow-hidden bg-background">
             <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
 
                 {/* Breadcrumb */}
-                <div className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <motion.div
+                    initial={{ opacity: 0, y: -20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={revealViewport}
+                    transition={revealTransition}
+                    className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+                >
                     <Link
                         href="/shop"
                         className="inline-flex items-center gap-1 transition hover:text-green-600 dark:hover:text-green-400"
@@ -486,30 +502,61 @@ export default function ProductDetailsPage() {
                     <span className="max-w-[180px] truncate font-medium text-foreground">
                         {product.name}
                     </span>
-                </div>
+                </motion.div>
 
                 {/* Product Details */}
                 <div className="grid gap-8 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6 lg:grid-cols-2 lg:gap-12 lg:p-10">
 
                     {/* Product Image */}
-                    <div className="relative flex min-h-[280px] items-center justify-center overflow-hidden rounded-2xl bg-[#f3f8f2] p-5 dark:bg-[#202b24] sm:min-h-[420px]">
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.92, x: -35 }}
+                        whileInView={{ opacity: 1, scale: 1, x: 0 }}
+                        viewport={revealViewport}
+                        transition={revealTransition}
+                        className="relative flex min-h-[280px] items-center justify-center overflow-hidden rounded-2xl bg-[#f3f8f2] p-5 dark:bg-[#202b24] sm:min-h-[420px]"
+                    >
                         {hasDiscount && (
-                            <span className="absolute left-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-red-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm">
+                            <motion.span
+                                initial={{ opacity: 0, scale: 0.7 }}
+                                whileInView={{ opacity: 1, scale: 1 }}
+                                viewport={revealViewport}
+                                transition={{
+                                    duration: 0.4,
+                                    delay: 0.25,
+                                }}
+                                className="absolute left-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-red-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm"
+                            >
                                 <Tag className="h-3.5 w-3.5" />
                                 {discountPercentage}% OFF
-                            </span>
+                            </motion.span>
                         )}
 
-                        <img
+                        <motion.img
                             src={product.image}
                             alt={product.name}
-                            className="h-full max-h-[400px] w-full object-contain transition duration-500 hover:scale-105"
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            whileInView={{ opacity: 1, scale: 1 }}
+                            viewport={revealViewport}
+                            whileHover={{ scale: 1.07 }}
+                            transition={{
+                                duration: 0.7,
+                                ease: "easeOut",
+                            }}
+                            className="h-full max-h-[400px] w-full object-contain"
                         />
-                    </div>
+                    </motion.div>
 
                     {/* Product Information */}
-                    <div className="flex flex-col">
-
+                    <motion.div
+                        initial={{ opacity: 0, x: 35 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        viewport={revealViewport}
+                        transition={{
+                            ...revealTransition,
+                            delay: 0.1,
+                        }}
+                        className="flex flex-col"
+                    >
                         {/* Category & Unit */}
                         <div className="mb-4 flex flex-wrap items-center gap-2">
                             <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-500/10 dark:text-green-400">
@@ -522,12 +569,24 @@ export default function ProductDetailsPage() {
                         </div>
 
                         {/* Product Name */}
-                        <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl lg:text-4xl">
+                        <motion.h1
+                            initial={{ opacity: 0, y: 15 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={{ duration: 0.5, delay: 0.15 }}
+                            className="text-2xl font-bold leading-tight text-foreground sm:text-3xl lg:text-4xl"
+                        >
                             {product.name}
-                        </h1>
+                        </motion.h1>
 
                         {/* Store Information */}
-                        <div className="mt-5 flex items-center gap-3 rounded-2xl border border-border bg-muted/50 p-3">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={{ duration: 0.5, delay: 0.2 }}
+                            className="mt-5 flex items-center gap-3 rounded-2xl border border-border bg-muted/50 p-3"
+                        >
                             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400">
                                 <Store className="h-5 w-5" />
                             </div>
@@ -541,10 +600,16 @@ export default function ProductDetailsPage() {
                                     {product.store?.storeName || "GreenBasket Store"}
                                 </p>
                             </div>
-                        </div>
+                        </motion.div>
 
                         {/* Price */}
-                        <div className="mt-7 border-b border-border pb-6">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={{ duration: 0.5, delay: 0.25 }}
+                            className="mt-7 border-b border-border pb-6"
+                        >
                             <div className="flex flex-wrap items-center gap-3">
                                 <span className="text-3xl font-extrabold text-green-700 dark:text-green-400 sm:text-4xl">
                                     ৳{sellingPrice.toLocaleString("en-BD")}
@@ -566,11 +631,17 @@ export default function ProductDetailsPage() {
                             <p className="mt-2 text-xs text-muted-foreground">
                                 Price per {product.unit}
                             </p>
-                        </div>
+                        </motion.div>
 
                         {/* Available Coupons */}
                         {productCoupons.length > 0 && (
-                            <div className="mt-6">
+                            <motion.div
+                                initial={{ opacity: 0, y: 25 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={revealViewport}
+                                transition={revealTransition}
+                                className="mt-6"
+                            >
                                 <div className="mb-3 flex items-center justify-between gap-2">
                                     <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
                                         <TicketPercent className="h-5 w-5 text-green-600 dark:text-green-400" />
@@ -583,9 +654,16 @@ export default function ProductDetailsPage() {
                                 </div>
 
                                 <div className="space-y-3">
-                                    {productCoupons.map((coupon) => (
-                                        <div
+                                    {productCoupons.map((coupon, index) => (
+                                        <motion.div
                                             key={coupon._id}
+                                            initial={{ opacity: 0, x: -25 }}
+                                            whileInView={{ opacity: 1, x: 0 }}
+                                            viewport={revealViewport}
+                                            transition={{
+                                                duration: 0.45,
+                                                delay: index * 0.1,
+                                            }}
                                             className="relative overflow-hidden rounded-2xl border border-dashed border-green-300 bg-green-50/70 p-3 dark:border-green-500/30 dark:bg-green-500/5 sm:p-4"
                                         >
                                             <div className="flex items-center gap-3">
@@ -657,14 +735,20 @@ export default function ProductDetailsPage() {
                                                     )}
                                                 </button>
                                             </div>
-                                        </div>
+                                        </motion.div>
                                     ))}
                                 </div>
-                            </div>
+                            </motion.div>
                         )}
 
                         {/* Description */}
-                        <div className="py-6">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={revealTransition}
+                            className="py-6"
+                        >
                             <h3 className="mb-2 text-sm font-bold text-foreground">
                                 Product Description
                             </h3>
@@ -673,10 +757,16 @@ export default function ProductDetailsPage() {
                                 {product.description ||
                                     "Fresh and quality product selected for your everyday needs."}
                             </p>
-                        </div>
+                        </motion.div>
 
                         {/* Stock Status */}
-                        <div className="mb-6 flex items-center gap-2">
+                        <motion.div
+                            initial={{ opacity: 0, y: 15 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={revealTransition}
+                            className="mb-6 flex items-center gap-2"
+                        >
                             <span
                                 className={`h-2.5 w-2.5 rounded-full ${outOfStock ? "bg-red-500" : "bg-green-500"
                                     }`}
@@ -684,18 +774,24 @@ export default function ProductDetailsPage() {
 
                             <span
                                 className={`text-sm font-semibold ${outOfStock
-                                    ? "text-red-600 dark:text-red-400"
-                                    : "text-green-700 dark:text-green-400"
+                                        ? "text-red-600 dark:text-red-400"
+                                        : "text-green-700 dark:text-green-400"
                                     }`}
                             >
                                 {outOfStock
                                     ? "Out of Stock"
                                     : `${product.stock} ${product.unit} available`}
                             </span>
-                        </div>
+                        </motion.div>
 
                         {/* Quantity Selector */}
-                        <div className="mb-6">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={revealTransition}
+                            className="mb-6"
+                        >
                             <p className="mb-3 text-sm font-bold text-foreground">
                                 Select Quantity
                             </p>
@@ -736,21 +832,38 @@ export default function ProductDetailsPage() {
                                     Maximum: {product.stock}
                                 </p>
                             </div>
-                        </div>
+                        </motion.div>
 
                         {/* Total Price & Add To Cart */}
-                        <div className="mt-auto rounded-2xl bg-green-50 p-4 dark:bg-green-500/10 sm:p-5">
+                        <motion.div
+                            initial={{ opacity: 0, y: 25 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={revealTransition}
+                            className="mt-auto rounded-2xl bg-green-50 p-4 dark:bg-green-500/10 sm:p-5"
+                        >
                             <div className="mb-4 flex items-center justify-between">
                                 <span className="text-sm font-medium text-muted-foreground">
                                     Total Price
                                 </span>
 
-                                <span className="text-2xl font-extrabold text-green-700 dark:text-green-400">
+                                <motion.span
+                                    key={sellingPrice * quantity}
+                                    initial={{ opacity: 0.5, scale: 0.9 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    transition={{ duration: 0.2 }}
+                                    className="text-2xl font-extrabold text-green-700 dark:text-green-400"
+                                >
                                     ৳{(sellingPrice * quantity).toLocaleString("en-BD")}
-                                </span>
+                                </motion.span>
                             </div>
 
-                            <button
+                            <motion.button
+                                whileHover={{
+                                    scale: 1.02,
+                                    y: -2,
+                                }}
+                                whileTap={{ scale: 0.97 }}
                                 onClick={handleAddToCart}
                                 disabled={addingToCart || outOfStock}
                                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-green-600/20 transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
@@ -768,39 +881,66 @@ export default function ProductDetailsPage() {
                                             : "Add to Cart"}
                                     </>
                                 )}
-                            </button>
-                        </div>
+                            </motion.button>
+                        </motion.div>
 
                         {/* Trust Features */}
-                        <div className="mt-6 grid grid-cols-3 gap-2 border-t border-border pt-5">
-                            <div className="flex flex-col items-center gap-2 text-center">
-                                <ShieldCheck className="h-5 w-5 text-green-600 dark:text-green-400" />
-                                <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
-                                    Quality Product
-                                </span>
-                            </div>
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={revealViewport}
+                            transition={revealTransition}
+                            className="mt-6 grid grid-cols-3 gap-2 border-t border-border pt-5"
+                        >
+                            {[
+                                {
+                                    icon: ShieldCheck,
+                                    label: "Quality Product",
+                                },
+                                {
+                                    icon: Truck,
+                                    label: "Fast Delivery",
+                                },
+                                {
+                                    icon: Package,
+                                    label: "Fresh Products",
+                                },
+                            ].map((feature, index) => {
+                                const Icon = feature.icon;
 
-                            <div className="flex flex-col items-center gap-2 text-center">
-                                <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
-                                <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
-                                    Fast Delivery
-                                </span>
-                            </div>
+                                return (
+                                    <motion.div
+                                        key={feature.label}
+                                        initial={{ opacity: 0, y: 15 }}
+                                        whileInView={{ opacity: 1, y: 0 }}
+                                        viewport={revealViewport}
+                                        transition={{
+                                            duration: 0.4,
+                                            delay: index * 0.12,
+                                        }}
+                                        className="flex flex-col items-center gap-2 text-center"
+                                    >
+                                        <Icon className="h-5 w-5 text-green-600 dark:text-green-400" />
 
-                            <div className="flex flex-col items-center gap-2 text-center">
-                                <Package className="h-5 w-5 text-green-600 dark:text-green-400" />
-                                <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
-                                    Fresh Products
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+                                        <span className="text-[10px] font-medium text-muted-foreground sm:text-xs">
+                                            {feature.label}
+                                        </span>
+                                    </motion.div>
+                                );
+                            })}
+                        </motion.div>
+                    </motion.div>
                 </div>
 
                 {/* Related Products */}
                 {relatedProducts.length > 0 && (
-                    <section className="mt-14">
-
+                    <motion.section
+                        initial={{ opacity: 0, y: 30 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={revealViewport}
+                        transition={revealTransition}
+                        className="mt-14"
+                    >
                         {/* Section Heading */}
                         <div className="mb-7 flex items-end justify-between gap-3">
                             <div>
@@ -828,7 +968,7 @@ export default function ProductDetailsPage() {
 
                         {/* Product Cards */}
                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                            {relatedProducts.map((item) => {
+                            {relatedProducts.map((item, index) => {
                                 const discounted =
                                     item.discountPrice != null &&
                                     item.discountPrice > 0 &&
@@ -845,61 +985,95 @@ export default function ProductDetailsPage() {
                                     : 0;
 
                                 return (
-                                    <Link
+                                    <motion.div
                                         key={item._id}
-                                        href={`/shop/${item._id}`}
-                                        className="group overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                                        initial={{
+                                            opacity: 0,
+                                            y: 35,
+                                            scale: 0.96,
+                                        }}
+                                        whileInView={{
+                                            opacity: 1,
+                                            y: 0,
+                                            scale: 1,
+                                        }}
+                                        viewport={revealViewport}
+                                        transition={{
+                                            duration: 0.5,
+                                            delay: index * 0.1,
+                                            ease: "easeOut",
+                                        }}
+                                        whileHover={{
+                                            y: -6,
+                                            transition: { duration: 0.25 },
+                                        }}
+                                        className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow duration-300 hover:shadow-lg"
                                     >
-                                        {/* Image */}
-                                        <div className="relative flex h-36 items-center justify-center overflow-hidden bg-[#f3f8f2] p-4 dark:bg-[#202b24] sm:h-48">
-                                            {discounted && (
-                                                <span className="absolute left-2 top-2 rounded-full bg-red-500 px-2.5 py-1 text-[10px] font-bold text-white">
-                                                    {discount}% OFF
-                                                </span>
-                                            )}
-
-                                            <img
-                                                src={item.image}
-                                                alt={item.name}
-                                                className="h-full w-full object-contain transition duration-500 group-hover:scale-110"
-                                            />
-                                        </div>
-
-                                        {/* Information */}
-                                        <div className="p-3 sm:p-4">
-                                            <h3 className="line-clamp-2 min-h-10 text-sm font-bold text-foreground transition group-hover:text-green-700 dark:group-hover:text-green-400">
-                                                {item.name}
-                                            </h3>
-
-                                            <p className="mt-2 text-xs text-muted-foreground">
-                                                {item.unit}
-                                            </p>
-
-                                            <div className="mt-3 flex flex-wrap items-center gap-2">
-                                                <span className="text-base font-extrabold text-green-700 dark:text-green-400">
-                                                    ৳{price.toLocaleString("en-BD")}
-                                                </span>
-
+                                        <Link
+                                            href={`/shop/${item._id}`}
+                                            className="group block"
+                                        >
+                                            {/* Image */}
+                                            <div className="relative flex h-36 items-center justify-center overflow-hidden bg-[#f3f8f2] p-4 dark:bg-[#202b24] sm:h-48">
                                                 {discounted && (
-                                                    <span className="text-xs text-muted-foreground/60 line-through">
-                                                        ৳{item.price.toLocaleString("en-BD")}
+                                                    <span className="absolute left-2 top-2 z-10 rounded-full bg-red-500 px-2.5 py-1 text-[10px] font-bold text-white">
+                                                        {discount}% OFF
                                                     </span>
                                                 )}
+
+                                                <motion.img
+                                                    src={item.image}
+                                                    alt={item.name}
+                                                    whileHover={{ scale: 1.1 }}
+                                                    transition={{
+                                                        duration: 0.5,
+                                                    }}
+                                                    className="h-full w-full object-contain"
+                                                />
                                             </div>
 
-                                            <div className="mt-3 flex items-center justify-center rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700 transition group-hover:bg-green-600 group-hover:text-white dark:bg-green-500/10 dark:text-green-400 dark:group-hover:bg-green-600 dark:group-hover:text-white">
-                                                View Details
+                                            {/* Information */}
+                                            <div className="p-3 sm:p-4">
+                                                <h3 className="line-clamp-2 min-h-10 text-sm font-bold text-foreground transition group-hover:text-green-700 dark:group-hover:text-green-400">
+                                                    {item.name}
+                                                </h3>
+
+                                                <p className="mt-2 text-xs text-muted-foreground">
+                                                    {item.unit}
+                                                </p>
+
+                                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                                    <span className="text-base font-extrabold text-green-700 dark:text-green-400">
+                                                        ৳{price.toLocaleString("en-BD")}
+                                                    </span>
+
+                                                    {discounted && (
+                                                        <span className="text-xs text-muted-foreground/60 line-through">
+                                                            ৳{item.price.toLocaleString("en-BD")}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="mt-3 flex items-center justify-center rounded-lg bg-green-50 px-3 py-2 text-xs font-bold text-green-700 transition group-hover:bg-green-600 group-hover:text-white dark:bg-green-500/10 dark:text-green-400 dark:group-hover:bg-green-600 dark:group-hover:text-white">
+                                                    View Details
+                                                </div>
                                             </div>
-                                        </div>
-                                    </Link>
+                                        </Link>
+                                    </motion.div>
                                 );
                             })}
                         </div>
-                    </section>
+                    </motion.section>
                 )}
 
                 {/* Back to Shop */}
-                <div className="mt-8">
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={revealViewport}
+                    transition={revealTransition}
+                    className="mt-8"
+                >
                     <button
                         onClick={() => router.push("/shop")}
                         className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground transition hover:text-green-700 dark:hover:text-green-400"
@@ -907,7 +1081,7 @@ export default function ProductDetailsPage() {
                         <ArrowLeft className="h-4 w-4" />
                         Continue Shopping
                     </button>
-                </div>
+                </motion.div>
             </div>
         </main>
     );

@@ -1,6 +1,9 @@
+
 import { redirect } from "next/navigation";
 
 import { getServerSession } from "@/lib/server/auth";
+
+import ScrollReveal from "@/components/home/scroll-reveal";
 
 import FeaturedProducts from "@/components/home/featured-products";
 import HeroSection from "@/components/home/hero-section";
@@ -24,11 +27,26 @@ export default async function HomePage() {
   return (
     <main className="min-h-screen bg-background">
       <HeroSection />
-      <FeaturedProducts />
-      <SpecialOffers />
-      <WhyChooseUs />
-      <PopularCategories />
-      <HowItWorks />
+
+      <ScrollReveal>
+        <FeaturedProducts />
+      </ScrollReveal>
+
+      <ScrollReveal delay={0.05}>
+        <SpecialOffers />
+      </ScrollReveal>
+
+      <ScrollReveal delay={0.05}>
+        <WhyChooseUs />
+      </ScrollReveal>
+
+      <ScrollReveal delay={0.05}>
+        <PopularCategories />
+      </ScrollReveal>
+
+      <ScrollReveal delay={0.05}>
+        <HowItWorks />
+      </ScrollReveal>
     </main>
   );
 }
