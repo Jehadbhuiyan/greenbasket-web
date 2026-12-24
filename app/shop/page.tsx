@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -31,10 +32,14 @@ import {
 
 import { addToCart } from "@/lib/api/cart.api";
 
-const PRODUCTS_PER_PAGE = 12;
-const API_LIMIT = 100;
+const PRODUCTS_PER_PAGE = 60;
 
-type SortOption = "newest" | "price-low" | "price-high" | "name";
+type SortOption =
+    | "random"
+    | "newest"
+    | "price-low"
+    | "price-high"
+    | "name";
 
 export default function ShopPage() {
     const [products, setProducts] = useState<Product[]>([]);
@@ -46,7 +51,7 @@ export default function ShopPage() {
 
     const [search, setSearch] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("all");
-    const [sortBy, setSortBy] = useState<SortOption>("newest");
+    const [sortBy, setSortBy] = useState<SortOption>("random");
     const [discountOnly, setDiscountOnly] = useState(false);
 
     const [currentPage, setCurrentPage] = useState(1);
@@ -55,7 +60,16 @@ export default function ShopPage() {
 
     const [addingProduct, setAddingProduct] = useState<string | null>(null);
 
-    // Check whether product has a valid discount
+    // One random seed for each Shop page visit.
+    // The same seed maintains a stable order across pagination.
+    const [shuffleSeed] = useState(
+        () => Math.floor(Math.random() * 2147483646) + 1
+    );
+
+    // Prevent older requests from overwriting newer results.
+    const [requestVersion] = useState({ current: 0 });
+
+    // Check whether product has a valid discount.
     const hasDiscount = (product: Product) => {
         return (
             product.discountPrice != null &&
@@ -64,7 +78,7 @@ export default function ShopPage() {
         );
     };
 
-    // Discount Percentage
+    // Calculate discount percentage.
     const getDiscount = (product: Product) => {
         if (!hasDiscount(product)) return 0;
 
@@ -73,104 +87,100 @@ export default function ShopPage() {
         );
     };
 
-    // Selling Price
+    // Get final selling price.
     const getSellingPrice = (product: Product) => {
         return hasDiscount(product)
             ? product.discountPrice!
             : product.price;
     };
 
-    // Fetch Products
+    // Fetch public products.
     const fetchProducts = useCallback(async () => {
+        const currentRequest = ++requestVersion.current;
+
         try {
             setLoading(true);
             setError("");
 
-            if (discountOnly) {
-                const firstResponse = await getProducts({
-                    page: 1,
-                    limit: API_LIMIT,
-                });
+            const response = await getProducts({
+                page: currentPage,
+                limit: PRODUCTS_PER_PAGE,
+                search: search.trim() || undefined,
+                category:
+                    selectedCategory !== "all"
+                        ? selectedCategory
+                        : undefined,
+                sort: sortBy,
+                shuffleSeed,
+                discountOnly,
+            });
 
-                const firstPageProducts = firstResponse.data.products;
-                const apiTotalPages =
-                    firstResponse.data.pagination.totalPages || 1;
+            // Ignore outdated responses.
+            if (currentRequest !== requestVersion.current) return;
 
-                const allProducts = [...firstPageProducts];
+            const activeProducts = response.data.products.filter(
+                (product) => product.status === "ACTIVE"
+            );
 
-                if (apiTotalPages > 1) {
-                    const remainingPages = await Promise.all(
-                        Array.from(
-                            { length: apiTotalPages - 1 },
-                            (_, index) =>
-                                getProducts({
-                                    page: index + 2,
-                                    limit: API_LIMIT,
-                                })
-                        )
-                    );
+            setProducts(activeProducts);
 
-                    remainingPages.forEach((response) => {
-                        allProducts.push(...response.data.products);
-                    });
-                }
+            setTotalPages(
+                Math.max(1, response.data.pagination.totalPages || 1)
+            );
 
-                const discountedProducts = allProducts.filter(
-                    (product) =>
-                        product.status === "ACTIVE" &&
-                        hasDiscount(product)
-                );
-
-                setProducts(discountedProducts);
-                setTotalProducts(discountedProducts.length);
-                setTotalPages(
-                    Math.max(
-                        1,
-                        Math.ceil(
-                            discountedProducts.length / PRODUCTS_PER_PAGE
-                        )
-                    )
-                );
-            } else {
-                const response = await getProducts({
-                    page: currentPage,
-                    limit: PRODUCTS_PER_PAGE,
-                });
-
-                const activeProducts = response.data.products.filter(
-                    (product) => product.status === "ACTIVE"
-                );
-
-                setProducts(activeProducts);
-                setTotalPages(
-                    response.data.pagination.totalPages || 1
-                );
-                setTotalProducts(response.data.pagination.total || 0);
-            }
+            setTotalProducts(response.data.pagination.total || 0);
         } catch (err) {
-            console.error("Products fetch error:", err);
-            setError("Failed to load products. Please try again.");
-        } finally {
-            setLoading(false);
-        }
-    }, [currentPage, discountOnly]);
+            if (currentRequest !== requestVersion.current) return;
 
-    // Fetch Categories
+            console.error("Products fetch error:", err);
+
+            setError("Failed to load products. Please try again.");
+
+            setProducts([]);
+            setTotalProducts(0);
+            setTotalPages(1);
+        } finally {
+            if (currentRequest === requestVersion.current) {
+                setLoading(false);
+            }
+        }
+    }, [
+        currentPage,
+        search,
+        selectedCategory,
+        sortBy,
+        shuffleSeed,
+        discountOnly,
+        requestVersion,
+    ]);
+
+    // Fetch active categories.
     const fetchCategories = useCallback(async () => {
         try {
             const response = await getCategories();
 
-            setCategories(
-                response.data.categories.filter(
-                    (category) => category.status === "ACTIVE"
-                )
+            const activeCategories = response.data.categories.filter(
+                (category) => category.status === "ACTIVE"
             );
+
+            setCategories(activeCategories);
+
+            // Reset selected category if it is no longer active.
+            if (
+                selectedCategory !== "all" &&
+                !activeCategories.some(
+                    (category) => category._id === selectedCategory
+                )
+            ) {
+                setSelectedCategory("all");
+                setCurrentPage(1);
+            }
         } catch (err) {
             console.error("Categories fetch error:", err);
         }
-    }, []);
+    }, [selectedCategory]);
 
-    // Fetch Available Coupons
+    // Fetch available coupons.
     const fetchCoupons = useCallback(async () => {
         try {
             const response = await getAvailableCoupons();
@@ -181,42 +191,74 @@ export default function ShopPage() {
         }
     }, []);
 
+    // Load products when filters or pagination change.
     useEffect(() => {
         fetchProducts();
-    }, [fetchProducts]);
 
+        return () => {
+            // Invalidate the previous request on cleanup.
+            requestVersion.current++;
+        };
+    }, [fetchProducts, requestVersion]);
+
+    // Load categories.
     useEffect(() => {
         fetchCategories();
     }, [fetchCategories]);
 
+    // Load coupons.
     useEffect(() => {
         fetchCoupons();
     }, [fetchCoupons]);
 
-    // Category Name
+    // Refresh categories when user returns to Shop.
+    useEffect(() => {
+        const handleFocus = () => {
+            fetchCategories();
+        };
+
+        const handleVisibility = () => {
+            if (document.visibilityState === "visible") {
+                fetchCategories();
+            }
+        };
+
+        window.addEventListener("focus", handleFocus);
+
+        document.addEventListener(
+            "visibilitychange",
+            handleVisibility
+        );
+
+        return () => {
+            window.removeEventListener("focus", handleFocus);
+
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibility
+            );
+        };
+    }, [fetchCategories]);
+
+    // Get category name.
     const getCategoryName = (categoryId: string) => {
         return (
-            categories.find((category) => category._id === categoryId)?.name ||
-            "Grocery"
+            categories.find(
+                (category) => category._id === categoryId
+            )?.name || "Grocery"
         );
     };
 
-    // Get Coupons Applicable to a Product
+    // Get coupons applicable to a product.
     const getProductCoupons = (product: Product) => {
         const now = new Date();
 
         return coupons.filter((coupon) => {
-            if (coupon.storeId !== product.storeId) {
-                return false;
-            }
+            if (coupon.storeId !== product.storeId) return false;
 
-            if (new Date(coupon.expiryDate) < now) {
-                return false;
-            }
+            if (new Date(coupon.expiryDate) < now) return false;
 
-            if (coupon.scope === "ALL_PRODUCTS") {
-                return true;
-            }
+            if (coupon.scope === "ALL_PRODUCTS") return true;
 
             if (coupon.scope === "SELECTED_PRODUCTS") {
                 return coupon.productIds?.includes(product._id) ?? false;
@@ -226,85 +268,14 @@ export default function ShopPage() {
         });
     };
 
-    // Coupon Discount Label
+    // Coupon discount label.
     const getCouponDiscountLabel = (coupon: AvailableCoupon) => {
         return coupon.discountType === "PERCENTAGE"
             ? `${coupon.discountValue}% OFF`
             : `৳${coupon.discountValue} OFF`;
     };
 
-    // Filter and Sort Products
-    const filteredProducts = useMemo(() => {
-        let result = [...products];
-
-        if (discountOnly) {
-            result = result.filter(hasDiscount);
-
-            result.sort(
-                (a, b) => getDiscount(b) - getDiscount(a)
-            );
-        }
-
-        if (selectedCategory !== "all") {
-            result = result.filter(
-                (product) => product.categoryId === selectedCategory
-            );
-        }
-
-        if (search.trim()) {
-            const searchTerm = search.toLowerCase().trim();
-
-            result = result.filter(
-                (product) =>
-                    product.name.toLowerCase().includes(searchTerm) ||
-                    product.description.toLowerCase().includes(searchTerm)
-            );
-        }
-
-        if (!discountOnly) {
-            switch (sortBy) {
-                case "price-low":
-                    result.sort(
-                        (a, b) => getSellingPrice(a) - getSellingPrice(b)
-                    );
-                    break;
-
-                case "price-high":
-                    result.sort(
-                        (a, b) => getSellingPrice(b) - getSellingPrice(a)
-                    );
-                    break;
-
-                case "name":
-                    result.sort((a, b) =>
-                        a.name.localeCompare(b.name)
-                    );
-                    break;
-
-                default:
-                    break;
-            }
-        }
-
-        return result;
-    }, [products, selectedCategory, search, sortBy, discountOnly]);
-
-    // Display Pagination
-    const displayTotalPages = discountOnly
-        ? Math.max(
-            1,
-            Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE)
-        )
-        : totalPages;
-
-    const displayedProducts = discountOnly
-        ? filteredProducts.slice(
-            (currentPage - 1) * PRODUCTS_PER_PAGE,
-            currentPage * PRODUCTS_PER_PAGE
-        )
-        : filteredProducts;
-
-    // Add to Cart
+    // Add product to cart.
     const handleAddToCart = async (product: Product) => {
         if (!product._id) return;
 
@@ -330,20 +301,35 @@ export default function ShopPage() {
         }
     };
 
-    // Reset Filters
+    // Reset all filters.
     const resetFilters = () => {
         setSearch("");
         setSelectedCategory("all");
-        setSortBy("newest");
+        setSortBy("random");
         setDiscountOnly(false);
         setCurrentPage(1);
     };
 
+    // Check active filters.
     const hasActiveFilters =
         search.trim() !== "" ||
         selectedCategory !== "all" ||
-        sortBy !== "newest" ||
+        sortBy !== "random" ||
         discountOnly;
+
+    // Generate pagination numbers.
+    const paginationPages = useMemo(() => {
+        const pages: number[] = [];
+
+        const start = Math.max(1, currentPage - 2);
+        const end = Math.min(totalPages, currentPage + 2);
+
+        for (let page = start; page <= end; page++) {
+            pages.push(page);
+        }
+
+        return pages;
+    }, [currentPage, totalPages]);
 
     return (
         <main className="min-h-screen bg-background">
@@ -367,12 +353,14 @@ export default function ShopPage() {
                     </div>
 
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <ShoppingBag size={18} className="text-[#16834a] dark:text-green-400" />
+                        <ShoppingBag
+                            size={18}
+                            className="text-[#16834a] dark:text-green-400"
+                        />
+
                         <span>
                             <strong className="text-foreground">
-                                {discountOnly
-                                    ? filteredProducts.length
-                                    : totalProducts}
+                                {totalProducts}
                             </strong>{" "}
                             {discountOnly
                                 ? "Discount Products"
@@ -418,7 +406,7 @@ export default function ShopPage() {
                             )}
                         </div>
 
-                        {/* Category Filter and Sorting */}
+                        {/* Category and Sorting */}
                         <div className="flex gap-2">
                             <div className="relative flex-1 lg:w-52 lg:flex-none">
                                 <SlidersHorizontal
@@ -434,7 +422,9 @@ export default function ShopPage() {
                                     }}
                                     className="h-12 w-full appearance-none rounded-xl border border-border bg-background pl-9 pr-8 text-sm font-medium text-foreground outline-none transition focus:border-[#16834a]"
                                 >
-                                    <option value="all">All Categories</option>
+                                    <option value="all">
+                                        All Categories
+                                    </option>
 
                                     {categories.map((category) => (
                                         <option
@@ -457,19 +447,32 @@ export default function ShopPage() {
                                 <select
                                     value={sortBy}
                                     onChange={(e) => {
-                                        setSortBy(e.target.value as SortOption);
+                                        setSortBy(
+                                            e.target.value as SortOption
+                                        );
                                         setCurrentPage(1);
                                     }}
                                     className="h-12 w-full appearance-none rounded-xl border border-border bg-background pl-9 pr-8 text-sm font-medium text-foreground outline-none transition focus:border-[#16834a]"
                                 >
-                                    <option value="newest">Newest First</option>
+                                    <option value="random">
+                                        Random Products
+                                    </option>
+
+                                    <option value="newest">
+                                        Newest First
+                                    </option>
+
                                     <option value="price-low">
                                         Price: Low to High
                                     </option>
+
                                     <option value="price-high">
                                         Price: High to Low
                                     </option>
-                                    <option value="name">Name: A to Z</option>
+
+                                    <option value="name">
+                                        Name: A to Z
+                                    </option>
                                 </select>
                             </div>
                         </div>
@@ -484,8 +487,8 @@ export default function ShopPage() {
                                 setCurrentPage(1);
                             }}
                             className={`rounded-xl px-4 py-2.5 text-xs font-bold transition ${!discountOnly
-                                ? "bg-[#16834a] text-white"
-                                : "border border-border bg-background text-muted-foreground hover:border-[#16834a] hover:text-[#16834a] dark:hover:text-green-400"
+                                    ? "bg-[#16834a] text-white"
+                                    : "border border-border bg-background text-muted-foreground hover:border-[#16834a] hover:text-[#16834a] dark:hover:text-green-400"
                                 }`}
                         >
                             All Products
@@ -498,8 +501,8 @@ export default function ShopPage() {
                                 setCurrentPage(1);
                             }}
                             className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${discountOnly
-                                ? "bg-[#16834a] text-white"
-                                : "border border-border bg-background text-muted-foreground hover:border-[#16834a] hover:text-[#16834a] dark:hover:text-green-400"
+                                    ? "bg-[#16834a] text-white"
+                                    : "border border-border bg-background text-muted-foreground hover:border-[#16834a] hover:text-[#16834a] dark:hover:text-green-400"
                                 }`}
                         >
                             <Tag size={15} />
@@ -512,7 +515,7 @@ export default function ShopPage() {
                         <p className="text-xs text-muted-foreground">
                             Showing{" "}
                             <span className="font-bold text-foreground">
-                                {displayedProducts.length}
+                                {products.length}
                             </span>{" "}
                             products on this page
                         </p>
@@ -551,7 +554,6 @@ export default function ShopPage() {
                         ))}
                     </div>
                 ) : error ? (
-                    /* Error State */
                     <div className="rounded-2xl border border-red-200 bg-card px-5 py-16 text-center dark:border-red-500/20">
                         <p className="text-sm font-medium text-red-500">
                             {error}
@@ -566,8 +568,7 @@ export default function ShopPage() {
                             Try Again
                         </button>
                     </div>
-                ) : displayedProducts.length === 0 ? (
-                    /* Empty State */
+                ) : products.length === 0 ? (
                     <div className="rounded-2xl border border-border bg-card px-5 py-16 text-center">
                         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e9f7ef] text-[#16834a] dark:bg-green-500/10 dark:text-green-400">
                             {discountOnly ? (
@@ -601,11 +602,18 @@ export default function ShopPage() {
                     <>
                         {/* Product Grid */}
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:gap-6">
-                            {displayedProducts.map((product) => {
-                                const sellingPrice = getSellingPrice(product);
-                                const discount = getDiscount(product);
-                                const outOfStock = product.stock <= 0;
-                                const isAdding = addingProduct === product._id;
+                            {products.map((product) => {
+                                const sellingPrice =
+                                    getSellingPrice(product);
+
+                                const discount =
+                                    getDiscount(product);
+
+                                const outOfStock =
+                                    product.stock <= 0;
+
+                                const isAdding =
+                                    addingProduct === product._id;
 
                                 const productCoupons =
                                     getProductCoupons(product);
@@ -638,8 +646,8 @@ export default function ShopPage() {
 
                                             <span
                                                 className={`absolute bottom-2 right-2 rounded-full px-2 py-1 text-[9px] font-bold shadow-sm sm:bottom-3 sm:right-3 sm:px-3 sm:text-xs ${outOfStock
-                                                    ? "bg-red-500 text-white"
-                                                    : "bg-[#16834a] text-white"
+                                                        ? "bg-red-500 text-white"
+                                                        : "bg-[#16834a] text-white"
                                                     }`}
                                             >
                                                 {outOfStock
@@ -662,7 +670,9 @@ export default function ShopPage() {
                                                 </span>
                                             </div>
 
-                                            <Link href={`/shop/${product._id}`}>
+                                            <Link
+                                                href={`/shop/${product._id}`}
+                                            >
                                                 <h3 className="line-clamp-1 text-sm font-bold text-foreground transition hover:text-[#16834a] dark:hover:text-green-400 sm:text-base">
                                                     {product.name}
                                                 </h3>
@@ -704,7 +714,9 @@ export default function ShopPage() {
                                             {/* Add to Cart */}
                                             <button
                                                 type="button"
-                                                disabled={outOfStock || isAdding}
+                                                disabled={
+                                                    outOfStock || isAdding
+                                                }
                                                 onClick={() =>
                                                     handleAddToCart(product)
                                                 }
@@ -720,7 +732,10 @@ export default function ShopPage() {
                                                     </>
                                                 ) : (
                                                     <>
-                                                        <ShoppingCart size={15} />
+                                                        <ShoppingCart
+                                                            size={15}
+                                                        />
+
                                                         {outOfStock
                                                             ? "Out of Stock"
                                                             : "Add to Cart"}
@@ -734,13 +749,15 @@ export default function ShopPage() {
                         </div>
 
                         {/* Pagination */}
-                        {displayTotalPages > 1 && (
+                        {totalPages > 1 && (
                             <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
                                 <button
                                     type="button"
                                     disabled={currentPage === 1}
                                     onClick={() =>
-                                        setCurrentPage((prev) => prev - 1)
+                                        setCurrentPage((prev) =>
+                                            Math.max(1, prev - 1)
+                                        )
                                     }
                                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-[#16834a] hover:text-[#16834a] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-green-400"
                                     aria-label="Previous page"
@@ -748,30 +765,69 @@ export default function ShopPage() {
                                     <ChevronLeft size={18} />
                                 </button>
 
-                                {Array.from(
-                                    { length: displayTotalPages },
-                                    (_, index) => index + 1
-                                ).map((page) => (
+                                {paginationPages[0] > 1 && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCurrentPage(1)}
+                                            className="h-10 min-w-10 rounded-xl border border-border bg-card px-3 text-sm font-bold text-muted-foreground"
+                                        >
+                                            1
+                                        </button>
+
+                                        {paginationPages[0] > 2 && (
+                                            <span className="px-1 text-muted-foreground">
+                                                ...
+                                            </span>
+                                        )}
+                                    </>
+                                )}
+
+                                {paginationPages.map((page) => (
                                     <button
                                         key={page}
                                         type="button"
                                         onClick={() => setCurrentPage(page)}
                                         className={`h-10 min-w-10 rounded-xl px-3 text-sm font-bold transition ${currentPage === page
-                                            ? "bg-[#16834a] text-white shadow-md shadow-green-900/10"
-                                            : "border border-border bg-card text-muted-foreground hover:border-[#16834a] hover:text-[#16834a] dark:hover:text-green-400"
+                                                ? "bg-[#16834a] text-white shadow-md shadow-green-900/10"
+                                                : "border border-border bg-card text-muted-foreground hover:border-[#16834a] hover:text-[#16834a] dark:hover:text-green-400"
                                             }`}
                                     >
                                         {page}
                                     </button>
                                 ))}
 
+                                {paginationPages[
+                                    paginationPages.length - 1
+                                ] < totalPages && (
+                                        <>
+                                            {paginationPages[
+                                                paginationPages.length - 1
+                                            ] < totalPages - 1 && (
+                                                    <span className="px-1 text-muted-foreground">
+                                                        ...
+                                                    </span>
+                                                )}
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setCurrentPage(totalPages)
+                                                }
+                                                className="h-10 min-w-10 rounded-xl border border-border bg-card px-3 text-sm font-bold text-muted-foreground"
+                                            >
+                                                {totalPages}
+                                            </button>
+                                        </>
+                                    )}
+
                                 <button
                                     type="button"
-                                    disabled={
-                                        currentPage === displayTotalPages
-                                    }
+                                    disabled={currentPage === totalPages}
                                     onClick={() =>
-                                        setCurrentPage((prev) => prev + 1)
+                                        setCurrentPage((prev) =>
+                                            Math.min(totalPages, prev + 1)
+                                        )
                                     }
                                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-[#16834a] hover:text-[#16834a] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-green-400"
                                     aria-label="Next page"

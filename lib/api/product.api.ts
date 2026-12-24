@@ -55,7 +55,6 @@ export interface Product {
     categoryId: string;
     storeId: string;
 
-    // Optional populated store information
     store?: {
         storeName?: string;
     };
@@ -66,6 +65,22 @@ export interface Product {
     status: "ACTIVE" | "INACTIVE";
     createdAt: string;
     updatedAt: string;
+}
+
+// ================================
+// Product Query Types
+// ================================
+
+export interface GetProductsParams {
+    page?: number;
+    limit?: number;
+    search?: string;
+    category?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    sort?: "random" | "newest" | "price-low" | "price-high" | "name";
+    shuffleSeed?: number;
+    discountOnly?: boolean;
 }
 
 // ================================
@@ -120,22 +135,56 @@ export const getCategories = async (): Promise<CategoriesResponse> => {
 
 // ================================
 // Get Public Products
-// Supports both getProducts(1, 12)
-// and getProducts({ page: 1, limit: 100 })
+// Supports:
+// getProducts(1, 12)
+// getProducts({ page: 1, limit: 60 })
+// getProducts({ page: 1, limit: 60, sort: "random" })
 // ================================
 
 export const getProducts = async (
-    page: number | { page?: number; limit?: number } = 1,
+    page: number | GetProductsParams = 1,
     limit = 12,
 ): Promise<PublicProductsResponse> => {
-    const currentPage =
-        typeof page === "number" ? page : page.page ?? 1;
+    const params: GetProductsParams =
+        typeof page === "number"
+            ? { page, limit }
+            : page;
 
-    const currentLimit =
-        typeof page === "number" ? limit : page.limit ?? 12;
+    const query = new URLSearchParams();
+
+    query.set("page", String(params.page ?? 1));
+    query.set("limit", String(params.limit ?? 12));
+
+    if (params.search?.trim()) {
+        query.set("search", params.search.trim());
+    }
+
+    if (params.category) {
+        query.set("category", params.category);
+    }
+
+    if (params.minPrice !== undefined) {
+        query.set("minPrice", String(params.minPrice));
+    }
+
+    if (params.maxPrice !== undefined) {
+        query.set("maxPrice", String(params.maxPrice));
+    }
+
+    if (params.sort) {
+        query.set("sort", params.sort);
+    }
+
+    if (params.shuffleSeed !== undefined) {
+        query.set("shuffleSeed", String(params.shuffleSeed));
+    }
+
+    if (params.discountOnly) {
+        query.set("discountOnly", "true");
+    }
 
     return apiClient<PublicProductsResponse>(
-        `/api/products?page=${currentPage}&limit=${currentLimit}`,
+        `/api/products?${query.toString()}`,
     );
 };
 
