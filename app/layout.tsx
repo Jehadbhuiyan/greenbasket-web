@@ -1,30 +1,57 @@
-import { Geist, Geist_Mono } from "next/font/google"
 
-import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'})
+import "./globals.css";
 
-const fontMono = Geist_Mono({
+import { ThemeProvider } from "@/components/theme-provider";
+import Navbar from "@/components/layout/nevbar";
+import Footer from "@/components/layout/footer";
+import { Toaster } from "@/components/ui/sonner";
+
+const geist = Geist({
   subsets: ["latin"],
-  variable: "--font-mono",
-})
+  variable: "--font-geist-sans",
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: "GreenBasket | Fresh Groceries Delivered",
+    template: "%s | GreenBasket",
+  },
+  description:
+    "Shop fresh groceries, daily essentials and quality products from trusted local stores with GreenBasket.",
+};
 
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode
+  children: React.ReactNode;
 }>) {
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
+      className={`${geist.variable} ${geistMono.variable}`}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <Navbar />
+          {children}
+          <Footer />
+          <Toaster position="top-right" richColors closeButton />
+        </ThemeProvider>
       </body>
     </html>
-  )
+  );
 }
