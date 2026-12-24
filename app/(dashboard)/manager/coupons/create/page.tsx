@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
     ArrowLeft,
     BadgePercent,
@@ -79,10 +79,10 @@ const formatDateForInput = (date: string) => {
 };
 
 // ============================================
-// Component
+// Coupon Form Component
 // ============================================
 
-export default function CreateCouponPage() {
+function CreateCouponPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
 
@@ -889,8 +889,8 @@ export default function CreateCouponPage() {
                                     {/* All Products */}
                                     <label
                                         className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${form.scope === "all"
-                                                ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-500/10"
-                                                : "border-gray-200 hover:border-gray-300 dark:border-border dark:hover:border-muted-foreground"
+                                            ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-500/10"
+                                            : "border-gray-200 hover:border-gray-300 dark:border-border dark:hover:border-muted-foreground"
                                             }`}
                                     >
                                         <input
@@ -917,8 +917,8 @@ export default function CreateCouponPage() {
                                     {/* Selected Products */}
                                     <label
                                         className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${form.scope === "selected"
-                                                ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-500/10"
-                                                : "border-gray-200 hover:border-gray-300 dark:border-border dark:hover:border-muted-foreground"
+                                            ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-500/10"
+                                            : "border-gray-200 hover:border-gray-300 dark:border-border dark:hover:border-muted-foreground"
                                             }`}
                                     >
                                         <input
@@ -1026,8 +1026,8 @@ export default function CreateCouponPage() {
                                                             <label
                                                                 key={product._id}
                                                                 className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${isSelected
-                                                                        ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10"
-                                                                        : "border-gray-200 bg-white hover:border-emerald-300 dark:border-border dark:bg-card dark:hover:border-emerald-500/50"
+                                                                    ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-500/10"
+                                                                    : "border-gray-200 bg-white hover:border-emerald-300 dark:border-border dark:bg-card dark:hover:border-emerald-500/50"
                                                                     }`}
                                                             >
                                                                 <input
@@ -1285,7 +1285,7 @@ export default function CreateCouponPage() {
                             </li>
 
                             <li className="flex items-start gap-2">
-                                <Check size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                <Check size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-muted-foreground" />
                                 Check the expiry date.
                             </li>
 
@@ -1344,5 +1344,31 @@ export default function CreateCouponPage() {
                 </div>
             </form>
         </div>
+    );
+}
+
+// ============================================
+// Suspense Boundary
+// ============================================
+
+export default function CreateCouponPage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="flex min-h-screen items-center justify-center bg-gray-50/70 dark:bg-background">
+                    <div className="flex flex-col items-center gap-3">
+                        <Loader2
+                            size={36}
+                            className="animate-spin text-emerald-600"
+                        />
+                        <p className="text-sm font-medium text-gray-500 dark:text-muted-foreground">
+                            Loading coupon page...
+                        </p>
+                    </div>
+                </div>
+            }
+        >
+            <CreateCouponPageContent />
+        </Suspense>
     );
 }
