@@ -28,24 +28,28 @@ export default function FeaturedProducts() {
     const [addingProduct, setAddingProduct] = useState<string | null>(null);
 
     // Fetch Featured Products
+    // Fetch Featured Products
     const fetchFeaturedProducts = useCallback(async () => {
         try {
-            setLoading(true);
             setError("");
 
             const response = await getProducts({
                 page: 1,
-                limit: 4,
+                limit: 100,
             });
 
-            const activeProducts = response.data.products
-                .filter(
-                    (product) =>
-                        product.status === "ACTIVE" && product.stock > 0
-                )
-                .slice(0, 4);
+            const activeProducts = response.data.products.filter(
+                (product) =>
+                    product.status === "ACTIVE" && product.stock > 0
+            );
 
-            setProducts(activeProducts);
+            // Randomize products
+            const shuffledProducts = [...activeProducts].sort(
+                () => Math.random() - 0.5
+            );
+
+            // Show 4 random products
+            setProducts(shuffledProducts.slice(0, 4));
         } catch (err) {
             console.error("Featured products error:", err);
             setError("Unable to load featured products.");
@@ -72,6 +76,12 @@ export default function FeaturedProducts() {
     useEffect(() => {
         fetchFeaturedProducts();
         fetchProductCategories();
+
+        const interval = setInterval(() => {
+            fetchFeaturedProducts();
+        }, 30_000);
+
+        return () => clearInterval(interval);
     }, [fetchFeaturedProducts, fetchProductCategories]);
 
     // Category Name
