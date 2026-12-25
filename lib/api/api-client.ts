@@ -11,17 +11,17 @@ interface ApiErrorResponse {
     message?: string;
 }
 
+
+
+
 export const apiClient = async <T>(
     endpoint: string,
     options: RequestInit = {},
 ): Promise<T> => {
-    const response = await fetch(
-        `${API_URL.replace(/\/$/, "")}${endpoint}`,
-        {
-            ...options,
-            credentials: "include",
-        },
-    );
+    const response = await fetch(endpoint, {
+        ...options,
+        credentials: "include",
+    });
 
     const result = await response.json() as T;
 
@@ -46,7 +46,6 @@ export const apiClient = async <T>(
 
     return result;
 };
-
 
 
 
