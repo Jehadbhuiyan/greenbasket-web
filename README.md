@@ -13,9 +13,9 @@ The platform provides dedicated dashboards for Customers, Store Managers, and Ad
 
 ## 🌐 Live Project
 
-- **Frontend:** [Add Frontend Live URL]
-- **Backend API:** [Add Backend Live URL]
-- **GitHub Repository:** [Add GitHub Repository URL]
+- **Frontend:**  https://greenbasket-web-gilt.vercel.app
+- **Backend API:**  https://greenbasket-hw2m.vercel.app
+- **GitHub Repository:** https://github.com/Jehadbhuiyan/greenbasket-web
 
 ---
 
