@@ -190,6 +190,7 @@ export default function LoginPage() {
     // Google Login
     // -----------------------------------------
 
+
     const handleGoogleLogin = async () => {
         setErrorMessage("");
         setGoogleLoading(true);
@@ -205,19 +206,32 @@ export default function LoginPage() {
                 callbackParams.set("redirect", redirectUrl);
             }
 
-            const callbackURL = `${window.location.origin}/login?${callbackParams.toString()}`;
+            const callbackURL =
+                `${window.location.origin}/login?${callbackParams.toString()}`;
 
-            await authClient.signIn.social({
+            const { error } = await authClient.signIn.social({
                 provider: "google",
                 callbackURL,
+                errorCallbackURL: `${window.location.origin}/login`,
             });
+
+            if (error) {
+                throw new Error(error.message);
+            }
         } catch (error) {
             console.error("Google login error:", error);
 
-            toast.error("Unable to continue with Google.");
+            const message =
+                error instanceof Error
+                    ? error.message
+                    : "Unable to continue with Google.";
+
+            setErrorMessage(message);
+            toast.error(message);
             setGoogleLoading(false);
         }
     };
+
 
     const isSubmitting = loading || googleLoading;
 

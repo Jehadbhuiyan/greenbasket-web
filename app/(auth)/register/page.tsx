@@ -76,15 +76,17 @@ export default function RegisterPage() {
     // Google Sign Up
     // ============================================
 
+
     const handleGoogleSignUp = async () => {
         try {
             setIsGoogleLoading(true);
 
             const { error } = await authClient.signIn.social({
                 provider: "google",
-                callbackURL: "https://greenbasket-web-gilt.vercel.app/",
-                errorCallbackURL: "https://greenbasket-web-gilt.vercel.app/register",
+                callbackURL: `${window.location.origin}/`,
+                errorCallbackURL: `${window.location.origin}/register`,
             });
+
             if (error) {
                 throw new Error(error.message);
             }
@@ -100,6 +102,7 @@ export default function RegisterPage() {
             setIsGoogleLoading(false);
         }
     };
+
 
     // ============================================
     // Image Preview
