@@ -82,10 +82,9 @@ export default function RegisterPage() {
 
             const { error } = await authClient.signIn.social({
                 provider: "google",
-                callbackURL: "http://localhost:3000/",
-                errorCallbackURL: "http://localhost:3000/register",
+                callbackURL: "https://greenbasket-web-gilt.vercel.app/",
+                errorCallbackURL: "https://greenbasket-web-gilt.vercel.app/register",
             });
-
             if (error) {
                 throw new Error(error.message);
             }
@@ -394,14 +393,14 @@ export default function RegisterPage() {
                                     }}
                                     aria-pressed={accountType === "CUSTOMER"}
                                     className={`flex min-h-[76px] items-center gap-3 rounded-2xl border p-3 text-left transition ${accountType === "CUSTOMER"
-                                            ? "border-[#16834a] bg-[#e9f7ef] ring-2 ring-green-100 dark:border-emerald-500 dark:bg-emerald-500/10 dark:ring-emerald-500/10"
-                                            : "border-gray-200 bg-[#fafcfb] hover:border-green-300 dark:border-border dark:bg-muted/40 dark:hover:border-emerald-500/50"
+                                        ? "border-[#16834a] bg-[#e9f7ef] ring-2 ring-green-100 dark:border-emerald-500 dark:bg-emerald-500/10 dark:ring-emerald-500/10"
+                                        : "border-gray-200 bg-[#fafcfb] hover:border-green-300 dark:border-border dark:bg-muted/40 dark:hover:border-emerald-500/50"
                                         }`}
                                 >
                                     <div
                                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accountType === "CUSTOMER"
-                                                ? "bg-[#16834a] text-white"
-                                                : "bg-gray-100 text-gray-500 dark:bg-muted dark:text-muted-foreground"
+                                            ? "bg-[#16834a] text-white"
+                                            : "bg-gray-100 text-gray-500 dark:bg-muted dark:text-muted-foreground"
                                             }`}
                                     >
                                         <UserRound size={20} />
@@ -433,14 +432,14 @@ export default function RegisterPage() {
                                         accountType === "STORE_MANAGER"
                                     }
                                     className={`flex min-h-[76px] items-center gap-3 rounded-2xl border p-3 text-left transition ${accountType === "STORE_MANAGER"
-                                            ? "border-[#16834a] bg-[#e9f7ef] ring-2 ring-green-100 dark:border-emerald-500 dark:bg-emerald-500/10 dark:ring-emerald-500/10"
-                                            : "border-gray-200 bg-[#fafcfb] hover:border-green-300 dark:border-border dark:bg-muted/40 dark:hover:border-emerald-500/50"
+                                        ? "border-[#16834a] bg-[#e9f7ef] ring-2 ring-green-100 dark:border-emerald-500 dark:bg-emerald-500/10 dark:ring-emerald-500/10"
+                                        : "border-gray-200 bg-[#fafcfb] hover:border-green-300 dark:border-border dark:bg-muted/40 dark:hover:border-emerald-500/50"
                                         }`}
                                 >
                                     <div
                                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accountType === "STORE_MANAGER"
-                                                ? "bg-[#16834a] text-white"
-                                                : "bg-gray-100 text-gray-500 dark:bg-muted dark:text-muted-foreground"
+                                            ? "bg-[#16834a] text-white"
+                                            : "bg-gray-100 text-gray-500 dark:bg-muted dark:text-muted-foreground"
                                             }`}
                                     >
                                         <Store size={20} />
@@ -848,8 +847,8 @@ export default function RegisterPage() {
                             <div
                                 role="alert"
                                 className={`rounded-xl border p-3 text-sm leading-6 ${submitError
-                                        ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400"
-                                        : "border-green-200 bg-green-50 text-green-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
+                                    ? "border-red-200 bg-red-50 text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-400"
+                                    : "border-green-200 bg-green-50 text-green-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
                                     }`}
                             >
                                 {submitMessage}
