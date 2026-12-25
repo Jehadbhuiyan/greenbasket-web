@@ -21,6 +21,7 @@ import {
     ChevronLeft,
     ChevronRight,
     TicketPercent,
+    ImagePlus,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -84,6 +85,11 @@ export default function DashboardSidebar() {
                 label: "Category Management",
                 href: "/admin/categories",
                 icon: Tags,
+            },
+            {
+                label: "Offer Management",
+                href: "/admin/offers",
+                icon: ImagePlus,
             },
             {
                 label: "Website Settings",
